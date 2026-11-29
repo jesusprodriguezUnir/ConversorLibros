@@ -33,7 +33,7 @@ testing:
 
 rules:
   proposal:
-    - Flag changes touching Core service constructors: all three composition roots must be updated.
+    - "Flag changes touching Core service constructors: all three composition roots must be updated."
   specs:
     - Use Given/When/Then scenarios; keep specs in English.
   design:
