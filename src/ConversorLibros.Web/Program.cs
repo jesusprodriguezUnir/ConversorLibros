@@ -11,6 +11,13 @@ if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URL
     builder.WebHost.UseUrls("http://localhost:5180");
 }
 
+// EPUB uploads can be several hundred MB (image-heavy books). Uploads are streamed to disk,
+// so raising Kestrel's 30 MB and FormOptions' 128 MB defaults does not buffer them in memory.
+const long MaxUploadBytes = 1L * 1024 * 1024 * 1024;
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = MaxUploadBytes);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+    options.MultipartBodyLengthLimit = MaxUploadBytes);
+
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;

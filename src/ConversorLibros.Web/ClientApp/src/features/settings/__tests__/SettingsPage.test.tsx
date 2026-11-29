@@ -14,6 +14,8 @@ const initialSettings: SettingsResponse = {
     ffmpegOverride: "",
     defaultSpeed: 1.0,
     defaultFormat: "opus",
+    deleteChapterWavsAfterExport: true,
+    deleteChunkCacheAfterExport: true,
   },
   piper: { isValid: true, message: "Modelo Piper listo para sintetizar." },
   ffmpeg: { found: true, resolvedPath: "C:\\ffmpeg\\bin\\ffmpeg.exe", message: "Usando: C:\\ffmpeg\\bin\\ffmpeg.exe" },
@@ -189,6 +191,39 @@ describe("SettingsPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Falta un fichero .onnx.")).toBeInTheDocument();
+    });
+  });
+
+  it("sends the toggled intermediate-file cleanup options on save", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockImplementation((url: string, opts?: RequestInit) => {
+      if (url === "/api/settings" && opts?.method === "PUT") {
+        return Promise.resolve({ ok: true, json: async () => initialSettings });
+      }
+      return Promise.resolve({ ok: true, json: async () => initialSettings });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ToastProvider>
+        <SettingsPage />
+      </ToastProvider>
+    );
+
+    const wavCheckbox = await screen.findByRole("checkbox", { name: /borrar los wav de capítulo/i });
+    const cacheCheckbox = screen.getByRole("checkbox", { name: /borrar la caché de síntesis/i });
+    expect(wavCheckbox).toBeChecked();
+    expect(cacheCheckbox).toBeChecked();
+
+    await user.click(cacheCheckbox);
+    await user.click(screen.getByRole("button", { name: /guardar cambios/i }));
+
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(([url, opts]) => url === "/api/settings" && (opts as RequestInit)?.method === "PUT");
+      expect(put).toBeDefined();
+      const body = JSON.parse((put![1] as RequestInit).body as string);
+      expect(body.deleteChapterWavsAfterExport).toBe(true);
+      expect(body.deleteChunkCacheAfterExport).toBe(false);
     });
   });
 });

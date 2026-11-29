@@ -22,6 +22,8 @@ export function SettingsPage() {
     ffmpegOverride: "",
     defaultSpeed: 1.0,
     defaultFormat: "opus",
+    deleteChapterWavsAfterExport: true,
+    deleteChunkCacheAfterExport: true,
   });
   const [status, setStatus] = useState<SettingsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -250,6 +252,39 @@ export function SettingsPage() {
                 <option value="m4b">M4B (archivo único)</option>
               </select>
             </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#252C3D] space-y-3">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <span className="text-xs text-[#EDF0F7]">
+                Borrar los WAV de capítulo al terminar la exportación
+              </span>
+              <input
+                type="checkbox"
+                checked={form.deleteChapterWavsAfterExport}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, deleteChapterWavsAfterExport: e.target.checked }))
+                }
+                className="w-4 h-4 rounded accent-[#F59E0B] cursor-pointer"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <span className="text-xs text-[#EDF0F7]">
+                Borrar la caché de síntesis al terminar la exportación
+                <span className="block text-[#93A0B8] mt-0.5">
+                  Si la borras, reexportar el libro obliga a sintetizar la voz de nuevo.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={form.deleteChunkCacheAfterExport}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, deleteChunkCacheAfterExport: e.target.checked }))
+                }
+                className="w-4 h-4 rounded accent-[#F59E0B] cursor-pointer"
+              />
+            </label>
           </div>
         </div>
       </Card>

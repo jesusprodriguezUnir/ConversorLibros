@@ -34,6 +34,8 @@ const validSettings: SettingsResponse = {
     ffmpegOverride: "",
     defaultSpeed: 1.0,
     defaultFormat: "opus",
+    deleteChapterWavsAfterExport: true,
+    deleteChunkCacheAfterExport: true,
   },
   piper: { isValid: true, message: "Modelo Piper listo para sintetizar." },
   ffmpeg: { found: true, resolvedPath: "ffmpeg.exe", message: "Usando: ffmpeg.exe" },

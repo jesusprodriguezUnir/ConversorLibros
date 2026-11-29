@@ -8,7 +8,9 @@ public sealed record WebSettings(
     string FfmpegOverride,
     float DefaultSpeed = 1.0f,
     string DefaultFormat = "opus",
-    string BooksRoot = "");
+    string BooksRoot = "",
+    bool DeleteChapterWavsAfterExport = true,
+    bool DeleteChunkCacheAfterExport = true);
 
 public sealed record PiperValidationStatus(bool IsValid, string Message);
 
