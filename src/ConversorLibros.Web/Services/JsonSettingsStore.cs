@@ -65,7 +65,9 @@ public sealed class JsonSettingsStore
                     FfmpegOverride: parsed.FfmpegOverride ?? string.Empty,
                     DefaultSpeed: NormalizeSpeed(parsed.DefaultSpeed),
                     DefaultFormat: NormalizeFormat(parsed.DefaultFormat),
-                    BooksRoot: (parsed.BooksRoot ?? string.Empty).Trim());
+                    BooksRoot: (parsed.BooksRoot ?? string.Empty).Trim(),
+                    DeleteChapterWavsAfterExport: parsed.DeleteChapterWavsAfterExport,
+                    DeleteChunkCacheAfterExport: parsed.DeleteChunkCacheAfterExport);
             }
             catch (Exception ex) when (ex is JsonException or IOException)
             {
@@ -84,7 +86,9 @@ public sealed class JsonSettingsStore
             FfmpegOverride: (input.FfmpegOverride ?? string.Empty).Trim(),
             DefaultSpeed: NormalizeSpeed(input.DefaultSpeed),
             DefaultFormat: NormalizeFormat(input.DefaultFormat),
-            BooksRoot: (input.BooksRoot ?? string.Empty).Trim());
+            BooksRoot: (input.BooksRoot ?? string.Empty).Trim(),
+            DeleteChapterWavsAfterExport: input.DeleteChapterWavsAfterExport,
+            DeleteChunkCacheAfterExport: input.DeleteChunkCacheAfterExport);
 
         lock (_gate)
         {

@@ -131,8 +131,12 @@ public sealed class CoreConversionRunner : IConversionRunner
 
         try
         {
-            return await ReaderDataPublisher.ExportThenPublishAsync(
+            var result = await ReaderDataPublisher.ExportThenPublishAsync(
                 exporter, request.Book, chapters, exportRoot, syncMaps, chapterWavs.Count, layout.BookDir, request.Format, ct);
+
+            // Reached only after a successful export. Reader sidecars were built from in-memory sync maps, so nothing left reads the WAVs.
+            IntermediateFileCleaner.CleanAfterExport(layout, settings);
+            return result;
         }
         catch (FfmpegNotFoundException)
         {

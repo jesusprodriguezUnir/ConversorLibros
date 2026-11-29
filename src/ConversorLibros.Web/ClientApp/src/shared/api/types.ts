@@ -7,6 +7,8 @@ export interface WebSettings {
   defaultSpeed: number;
   defaultFormat: "opus" | "m4b";
   booksRoot?: string;
+  deleteChapterWavsAfterExport: boolean;
+  deleteChunkCacheAfterExport: boolean;
 }
 
 export interface PiperValidationStatus {
