@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Offline EPUB (DRM-free) → audiobook converter, Spanish (`es-ES`) TTS. Personal use, Windows only. The current plan is `docs/plan-libro-a-audiolibro.md` (phases 0–4); `docs/plan-original-instinct.md` is the superseded Python plan, kept for reference only. Docs and user-facing strings are in Spanish; code and comments are in English.
+Offline EPUB (DRM-free) → personal Calibre-style library, read-along/text-only reader, and Spanish (`es-ES`) audiobook converter. Personal use, Windows only. The active architecture design is `docs/superpowers/specs/2026-11-23-calibre-library-and-reader-design.md`; `docs/plan-libro-a-audiolibro.md` is the initial .NET pipeline plan and `docs/plan-original-instinct.md` is the superseded Python plan (reference only). Docs and user-facing strings are in Spanish; code and comments are in English.
 
 ## Commands
 
@@ -26,7 +26,7 @@ dotnet run --project src/ConversorLibros.Cli -- convert book.epub --model-dir <p
 cd src/ConversorLibros.Web/ClientApp && npm install && npm run build
 dotnet run --project src/ConversorLibros.Web
 
-# App (MAUI, Windows only; NOT in the .sln, build it explicitly)
+# App (MAUI, Windows only; ARCHIVED / not actively maintained, NOT in the .sln)
 dotnet build src/ConversorLibros.App -f net10.0-windows10.0.19041.0
 ```
 
@@ -48,7 +48,7 @@ dotnet build src/ConversorLibros.App -f net10.0-windows10.0.19041.0
 
 ## Dependency pins
 
-- `org.k2fsa.sherpa.onnx` (Core) and `org.k2fsa.sherpa.onnx.runtime.win-x64` (CLI and App) are pinned to **1.13.8**. sherpa-onnx 2.x produced silent audio with the Piper models used here. Upgrade only after verifying non-silent output on a real chapter, and bump both packages together.
+- `org.k2fsa.sherpa.onnx` (Core) and `org.k2fsa.sherpa.onnx.runtime.win-x64` (CLI, Web and App) are pinned to **1.13.8**. sherpa-onnx 2.x produced silent audio with the Piper models used here. Upgrade only after verifying non-silent output on a real chapter, and bump both packages together.
 
 ## Architecture
 
@@ -72,13 +72,15 @@ Key invariants:
 
 ## Web host
 
-`ConversorLibros.Web` is an ASP.NET Core host (default `http://localhost:5180`) that serves the React/Vite UI from `ClientApp` (built into `wwwroot`) and reuses Core through `ConversionRunner`. Progress is streamed over SSE at `/api/conversions/events`.
+`ConversorLibros.Web` is the primary host: an ASP.NET Core server (default `http://localhost:5180`) that serves the React 19 / Vite / Tailwind v4 UI from `ClientApp` (built into `wwwroot`) and reuses Core through `ConversionRunner`. Progress is streamed over SSE at `/api/conversions/events`.
 
-- **Per-book layout:** `<OutputRoot>/<SanitizeComponent(title)>/`. The final `.opus` files and cover, or the `.m4b`, sit directly in the book folder. Intermediate files live in `work/` (chapter WAVs, `cache/`, `translation-cache/`). `LibraryScanner` lists this layout and the legacy top-level ones, and ignores `work/`.
+- **Calibre-style library & SQLite catalog:** `SqliteLibraryRepository` (backed by `<OutputRoot>/library.db` via `ILibraryContext` / `LibraryContext`, with SQLite connection pooling disabled so folder switches work cleanly on Windows) stores books, normalized Unicode search fields, tags, reading progress, and conversion job metadata. `BooksRoot` is a user-configured EPUB folder scanned recursively in-place by `LibraryFolderScanner` (never copying/modifying source EPUBs); `BookImportService` adds uploaded EPUBs into `BooksRoot` with SHA-256 deduplication; `LegacyLibraryImporter` registers pre-existing audiobooks under `OutputRoot` non-destructively. `PUT /api/settings` rejects `OutputRoot` changes with `409 Conflict` when a conversion is active or queued.
+- **Library endpoints (`LibraryEndpoints`):** `GET /api/library/catalog` (filtered/sorted query + author/series/tag facets), `PUT /api/library/folder` (set `BooksRoot` and scan), `POST /api/library/scan`, `POST /api/library/import` (multipart EPUB import), `GET`/`PATCH`/`DELETE /api/library/{id}`, `PUT /api/library/{id}/cover`, plus `GET /api/library/{id}/cover`, `GET /api/library/{id}/download`, `POST /api/library/{id}/open`, and legacy `GET /api/library`. Frontend (`ClientApp/src/features/library/`) implements a 3-pane Calibre layout (facets sidebar, table/cover-grid catalog, detail inspector + metadata editor).
+- **Per-book layout:** `<OutputRoot>/<SanitizeComponent(title)>/` for converted audiobooks (final `.opus` files + cover or `.m4b`, with `work/` for chapter WAVs, `cache/`, `translation-cache/`), plus `<OutputRoot>/.library-cache/<bookId>/` for extracted covers and lazy text-only reader sidecars.
 - **Model auto-detection:** `PiperModelLocator.Resolve` uses the configured `piperModelDir` when valid; otherwise it probes `models/` folders near the executable and content root, then `%LOCALAPPDATA%\ConversorLibros\models`. The result is exposed as `effectivePiperModelDir` / `piperAutoDetected` in `SettingsResponse` and is never written to `settings.json`.
 - **Download:** `GET /api/library/{id}/download` streams an `.m4b` file, or zips the `.opus` files and cover of an opus book. The path is checked for containment under `OutputRoot`.
 - **Book metadata:** `EpubBookSource.BuildMetadata` fills `Book.Metadata` (`BookMetadata`: publisher, publication date, plain-text description, ISBN, subjects, series and index). Calibre's `0101-01-01` date is dropped, ISBN is accepted only from ISBN-scheme or `urn:isbn:` identifiers, and series indexes parse with `InvariantCulture`. The inspect response returns it as `metadata`.
-- **Reader:** `ReaderEndpoints` (sidecar data in `<book>/reader/`, written by `ReaderSidecarWriter`, read through `ReaderStore`) exposes under `/api/library/{id}`: `GET /reader` (index), `GET /reader/chapters/{n}` (chapter JSON, 422 if corrupt), `GET /chapters/{n}/audio` (opus, range requests), `GET`/`PUT /reader/progress` (one chapter + ms, 204 when none) and `GET`/`POST /reader/bookmarks` plus `PUT`/`DELETE /reader/bookmarks/{guid}` (excerpt capped at 160, corrupt file reads as empty, newer schema version answers 409). Frontend in `ClientApp/src/features/reader/`: `ReaderPage` composes `useAudioSync` (audio + sentence highlight), `useAutoFollow`, `usePagination`/`useReanchor` (column pagination), `useReaderProgress` (resume) and `useBookmarks`; UI pieces are `ReaderToc`, `ReaderToolbar`, `AppearancePanel` and `BookmarksPanel`.
+- **Reader (read-along + text-only):** `ReaderEndpoints` (sidecar data in `<book>/reader/`, written by `ReaderSidecarWriter` for converted books or lazily on demand by `TextOnlyReaderSidecarWriter` for unconverted EPUBs, read through `ReaderStore`) exposes under `/api/library/{id}`: `GET /reader` (index), `GET /reader/chapters/{n}` (chapter JSON, 422 if corrupt), `GET /chapters/{n}/audio` (opus, range requests), `GET`/`PUT /reader/progress` (one chapter + ms, 204 when none) and `GET`/`POST /reader/bookmarks` plus `PUT`/`DELETE /reader/bookmarks/{guid}` (excerpt capped at 160, corrupt file reads as empty, newer schema version answers 409). Frontend in `ClientApp/src/features/reader/`: `ReaderPage` supports both text-only mode and synced audio mode, composing `useAudioSync` (audio + sentence highlight), `useAutoFollow`, `usePagination`/`useReanchor` (column pagination), `useReaderProgress` (resume) and `useBookmarks`; UI pieces are `ReaderToc`, `ReaderToolbar`, `AppearancePanel` and `BookmarksPanel`.
 - **Chapter stats and preview:** `BookDtoMapper` normalizes text with `SpanishTextNormalizer` for word counts, so the numbers match the audio. `ChapterTextStatistics` holds the 150 wpm estimate and the front-matter heuristic (under 150 words, or a whole-title match). `GET /api/books/{uploadId}/chapters/{index}` returns the normalized text, capped at 4000 characters.
 
 Tests are xUnit in `tests/ConversorLibros.Core.Tests` (Core) and `tests/ConversorLibros.Web.Tests` (Web host). Frontend tests use Vitest (`npx vitest run <path>`). The plan requires the normalizer to stay fully covered by unit tests.
