@@ -13,6 +13,7 @@ Cómo instalar los requisitos, abrir la interfaz web local de **ConversorLibros*
 | Node.js 20+ y npm | Compilar o ejecutar el frontend React/Vite | `node --version` |
 | Modelo de voz Piper | Generar voz en español (`es-ES`) sin conexión | Carpeta `models\vits-piper-es_ES-davefx-medium\` con `.onnx`, `tokens.txt` y `espeak-ng-data\` |
 | ffmpeg | Comprimir el audio a Opus o M4B | `ffmpeg -version` |
+| Calibre | *Opcional:* importar y exportar PDF, y corregir el título y el autor de los libros que envías al Kindle | **Ajustes** → *Conversión de formatos (Calibre)* |
 | Ollama + `qwen3:8b` | *Opcional:* traducir libros que no estén en español | `ollama list` |
 
 ### Modelo de voz Piper
@@ -38,6 +39,14 @@ Si PowerShell indica que `winget` no se reconoce, ejecuta la ruta completa:
 ```
 
 No hace falta añadir `ffmpeg` al `PATH`: la aplicación también lo localiza en la carpeta de paquetes de WinGet.
+
+### Calibre (opcional, para PDF y Kindle)
+
+```powershell
+winget install calibre.calibre
+```
+
+La aplicación lo detecta automáticamente. Si lo tienes en otra ubicación, indica su carpeta en **Ajustes**.
 
 ### Ollama (opcional, solo para traducir)
 
@@ -85,7 +94,10 @@ Abre `http://localhost:5180` en el navegador.
    - Endpoint: `http://localhost:11434`
    - Modelo: `qwen3:8b`
    - Pulsa **Probar conexión** para verificar que el modelo está instalado.
-5. Pulsa **Guardar**.
+5. **Calibre** *(solo para PDF)*: déjalo vacío para detección automática o indica su carpeta.
+6. Pulsa **Guardar cambios**.
+
+El envío al Kindle se configura y se guarda aparte, en su propia sección (ver el apartado 8).
 
 ---
 
@@ -101,6 +113,7 @@ La pantalla principal de **Biblioteca** usa un diseño de 3 paneles:
 
 - **Vincular tu carpeta de libros (`BooksRoot`)**: selecciona la carpeta donde guardas tus `.epub` (puede tener subcarpetas por autor o serie). La app la escanea recursivamente y los indexa en SQLite **en su ubicación original**, sin copiarlos ni modificarlos.
 - **Añadir / arrastrar EPUBs**: también puedes importar `.epub` directamente desde la interfaz; se copian a `BooksRoot` y se indexan al instante (los duplicados por SHA-256 se omiten).
+- **Añadir PDF**: también puedes importar `.pdf` si tienes Calibre (ver el apartado 7).
 - **Audiolibros previos**: los audiolibros ya existentes en `OutputRoot` se importan automáticamente al catálogo como libros legados sin mover ni borrar archivos.
 
 ---
@@ -132,7 +145,42 @@ La pantalla principal de **Biblioteca** usa un diseño de 3 paneles:
 
 ---
 
-## 7. Escuchar el audiolibro en el móvil (Android)
+## 7. PDF (con Calibre)
+
+- **Importar**: añade un `.pdf` como cualquier otro libro. Se convierte a EPUB en segundo plano y aparece en la biblioteca al terminar. El PDF original no se conserva en la aplicación.
+- **Exportar**: en el inspector, pulsa **Exportar PDF** y, cuando termine, **Descargar PDF**.
+- **Limitaciones**: los PDF escaneados (solo imágenes) se rechazan. Los que tienen varias columnas, tablas o fórmulas pueden quedar mal. Si la aplicación avisa de que no detectó capítulos, revisa el libro en el lector antes de convertirlo a audio.
+
+---
+
+## 8. Enviar libros al Kindle
+
+### Configuración (una sola vez)
+
+1. En Amazon, abre **Gestionar contenido y dispositivos** → **Preferencias** → **Configuración de documentos personales**. Los nombres pueden variar.
+2. Copia la dirección de tu Kindle, que termina en `@kindle.com`.
+3. Añade tu dirección de correo a la lista de direcciones autorizadas. Sin este paso, Amazon rechaza los libros.
+4. En **Ajustes** → **Envío al Kindle**, rellena las dos direcciones y los datos SMTP de tu correo. Algunos proveedores, como Gmail, exigen una contraseña de aplicación. La contraseña se guarda cifrada en tu equipo.
+5. Pulsa **Guardar Kindle** y después **Comprobar correo**, que prueba la conexión sin enviar nada.
+
+### Enviar
+
+- **Un libro**: **Enviar al Kindle** en el inspector. Si ya se envió, el botón pasa a ser **Reenviar al Kindle**.
+- **Varios**: marca las casillas en la tabla o en las portadas y pulsa **Enviar selección al Kindle**.
+- **Todos**: **Enviar biblioteca al Kindle**. Los libros ya enviados a ese Kindle se omiten.
+
+Al enviar varios libros o la biblioteca, primero verás cuántos se envían y cuántos se omiten. Empieza con un solo libro para comprobar que llega bien.
+
+### Qué significa cada estado
+
+- **Enviado a Amazon**: tu servidor de correo aceptó el mensaje. No garantiza que el libro haya llegado: Amazon lo procesa después y avisa de los rechazos por correo.
+- **Demasiado grande**: el libro supera el límite de tu correo o el de Amazon.
+- **Cola en pausa**: ocurre si falla la conexión, si se rechaza la contraseña, si se agota el cupo de envíos o si reinicias la aplicación. Ningún libro en cola se pierde; pulsa **Reanudar** para seguir.
+- **Fallido por una interrupción**: el libro pudo llegar. Compruébalo en el Kindle antes de reenviarlo.
+
+---
+
+## 9. Escuchar el audiolibro en el móvil (Android)
 
 1. Instala un reproductor compatible con carpetas Opus o M4B, como **Smart AudioBook Player** o **Voice**.
 2. Desde el inspector del libro, pulsa **Descargar** (o **Abrir carpeta**) y copia la carpeta del libro (`.opus` + `cover.jpg`) a una carpeta del móvil, por ejemplo `Audiobooks/`.
@@ -140,7 +188,7 @@ La pantalla principal de **Biblioteca** usa un diseño de 3 paneles:
 
 ---
 
-## 8. Línea de comandos (CLI)
+## 10. Línea de comandos (CLI)
 
 La CLI comparte el mismo núcleo (`ConversorLibros.Core`) y es útil para pruebas rápidas o lotes:
 
@@ -174,7 +222,7 @@ dotnet run --project src/ConversorLibros.Cli -- convert "C:\Libros\book.epub" --
 
 ---
 
-## 9. Problemas frecuentes
+## 11. Problemas frecuentes
 
 | Síntoma | Causa y solución |
 |---|---|
@@ -183,5 +231,7 @@ dotnet run --project src/ConversorLibros.Cli -- convert "C:\Libros\book.epub" --
 | "Probar conexión" con Ollama falla | Asegúrate de que Ollama está ejecutándose y que descargaste el modelo (`ollama pull qwen3:8b`). |
 | La traducción deja frases sin traducir | Puede ocurrir con modelos locales pequeños. Usa `--dry-run` en la CLI para inspeccionar antes de sintetizar. |
 | El EPUB no se importa o no abre | Verifica que el archivo no tiene DRM. |
-| No me deja cambiar `OutputRoot` | Hay una conversión en curso o pendiente; cancélala o espera a que termine. |
+| No me deja cambiar `OutputRoot` | Hay una conversión o un envío al Kindle en curso o pendiente; cancélalo o espera a que termine. |
+| No puedo importar ni exportar PDF | Falta Calibre: instálalo con `winget install calibre.calibre` o indica su carpeta en **Ajustes**. |
+| El libro figura como enviado, pero no llega al Kindle | Comprueba que tu dirección está autorizada en Amazon y busca un aviso de rechazo en tu correo. |
 | La carpeta `work/` ocupa mucho espacio | Los `chapter_NNN.wav` y `cache/` se pueden borrar cuando el libro ya está exportado; si los borras, una reconversión empezará de cero. |
