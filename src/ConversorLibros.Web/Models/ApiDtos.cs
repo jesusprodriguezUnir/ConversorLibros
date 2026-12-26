@@ -10,11 +10,15 @@ public sealed record WebSettings(
     string DefaultFormat = "opus",
     string BooksRoot = "",
     bool DeleteChapterWavsAfterExport = true,
-    bool DeleteChunkCacheAfterExport = true);
+    bool DeleteChunkCacheAfterExport = true,
+    string CalibreOverride = "");
 
 public sealed record PiperValidationStatus(bool IsValid, string Message);
 
 public sealed record FfmpegStatus(bool Found, string? ResolvedPath, string Message);
+
+/// <param name="ResolvedPath">Folder that contains the Calibre command-line tools.</param>
+public sealed record CalibreStatus(bool Found, string? ResolvedPath, string Message);
 
 /// <param name="EffectivePiperModelDir">Folder actually used for synthesis: the configured one, or the auto-detected one.</param>
 /// <param name="PiperAutoDetected">True when the configured folder is invalid and a model was found elsewhere.</param>
@@ -23,7 +27,8 @@ public sealed record SettingsResponse(
     PiperValidationStatus Piper,
     FfmpegStatus Ffmpeg,
     string EffectivePiperModelDir,
-    bool PiperAutoDetected);
+    bool PiperAutoDetected,
+    CalibreStatus Calibre);
 
 public sealed record TestOllamaRequest(string Url, string Model);
 

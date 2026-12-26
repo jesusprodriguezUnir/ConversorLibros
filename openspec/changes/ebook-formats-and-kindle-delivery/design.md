@@ -70,7 +70,7 @@ The PDF goes to staging, is converted there, and the validated EPUB is handed to
 Calibre does not promise byte-identical output, so the EPUB hash cannot identify a repeated PDF. Add a nullable `books.origin_sha256`. `LibraryFolderScanner.BuildBookRecord` rebuilds the whole record, so it must copy this field from the existing one or a scan would erase it.
 
 ### D5. PDF exports live in the library cache
-Path: `<OutputRoot>/.library-cache/<bookId>/formats/<epubSha256>.pdf`, written as `.partial` and then moved. Keying by the EPUB hash invalidates stale exports, and deleting a book already removes its cache folder.
+Path: `<OutputRoot>/.library-cache/<bookId>/formats/<epubSha256>.pdf`, written as `<epubSha256>.partial.pdf` and then moved (`ebook-convert` picks the format from the extension, so `.partial` cannot come last). Keying by the EPUB hash invalidates stale exports, and deleting a book already removes its cache folder.
 
 ### D6. A separate queue for format jobs
 `FormatJobManager` is an in-memory FIFO with a single worker. Reusing `ConversionJobManager` would block PDF imports for hours during an audiobook conversion. Jobs are not persisted: they are short and can be repeated. The time limit is 15 minutes, and cancellation kills the entire process tree. Live updates use SSE, as conversions already do.
