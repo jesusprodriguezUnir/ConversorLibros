@@ -73,6 +73,21 @@ public sealed class KindleDeliveryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DryRun_CountsWithoutQueuingAnything()
+    {
+        await AddBooksAsync(3);
+        await AddBookAsync("no-epub", hasEpub: false);
+        await SendFirstBookAsync();
+
+        var result = await EnqueueAsync(new { all = true, dryRun = true });
+
+        Assert.Equal(new KindleEnqueueResponse(Queued: 2, AlreadySent: 1, AlreadyQueued: 0, NoEpub: 1), result);
+        var queue = await WaitForStateAsync("idle");
+        Assert.Equal("b1", Assert.Single(queue.Deliveries).BookId);
+        Assert.Single(_sender.Titles);
+    }
+
+    [Fact]
     public async Task AlreadySent_DependsOnTheFileAndTheRecipient()
     {
         await AddBooksAsync(1);

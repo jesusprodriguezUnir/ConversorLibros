@@ -8,6 +8,8 @@ import type {
   ImportBooksResponse,
   InspectedBookDto,
   CreateReaderBookmarkRequest,
+  KindleDeliveryRequest,
+  KindleEnqueueResponse,
   KindleSettingsRequest,
   KindleSettingsResponse,
   KindleTestResponse,
@@ -297,6 +299,24 @@ export const api = {
   async testKindle(): Promise<KindleTestResponse> {
     const res = await fetch("/api/kindle/test", { method: "POST" });
     return parseJson<KindleTestResponse>(res);
+  },
+
+  async sendToKindle(request: KindleDeliveryRequest): Promise<KindleEnqueueResponse> {
+    const res = await fetch("/api/kindle/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    return parseJson<KindleEnqueueResponse>(res);
+  },
+
+  async controlKindleQueue(action: "cancel" | "resume"): Promise<void> {
+    const res = await fetch(`/api/kindle/deliveries/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!res.ok) await parseJson(res);
   },
 
   async browseFileSystem(path?: string): Promise<FileSystemBrowseResponse> {

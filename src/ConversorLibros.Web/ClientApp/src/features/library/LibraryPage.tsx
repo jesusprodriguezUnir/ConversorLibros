@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BookOpen,
@@ -9,10 +9,18 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Upload,
 } from "lucide-react";
 import { api } from "../../shared/api/client";
-import type { CalibreStatus, CatalogBookDto, FormatJobDto, LibraryFacetsDto } from "../../shared/api/types";
+import type {
+  CalibreStatus,
+  CatalogBookDto,
+  FormatJobDto,
+  KindleDeliveryRequest,
+  KindleEnqueueResponse,
+  LibraryFacetsDto,
+} from "../../shared/api/types";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
 import { useToast } from "../../shared/components/Toast";
@@ -20,9 +28,13 @@ import { FolderBrowserModal } from "../settings/FolderBrowserModal";
 import { BookInspectorPanel } from "./BookInspectorPanel";
 import { EditMetadataModal } from "./EditMetadataModal";
 import { FormatJobsPanel } from "./FormatJobsPanel";
+import { KindleConfirmModal } from "./KindleConfirmModal";
+import { KindleQueuePanel } from "./KindleQueuePanel";
+import { KindleStatusBadge } from "./KindleStatusBadge";
 import { LibraryFacetsSidebar, type LibraryFilters } from "./LibraryFacetsSidebar";
 import { LibraryTableView } from "./LibraryTableView";
 import { isPendingJob, useFormatJobs } from "./useFormatJobs";
+import { useKindleQueue } from "./useKindleQueue";
 
 type ViewMode = "table" | "grid";
 type SortField = "title" | "author" | "series" | "created_at" | "last_read_at";
@@ -58,12 +70,19 @@ export function LibraryPage() {
   });
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(new Set());
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [editingBook, setEditingBook] = useState<CatalogBookDto | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [requestingExportId, setRequestingExportId] = useState<string | null>(null);
   const [calibre, setCalibre] = useState<CalibreStatus | null>(null);
+
+  const [kindleBusy, setKindleBusy] = useState(false);
+  const [kindleConfirm, setKindleConfirm] = useState<{
+    request: KindleDeliveryRequest;
+    counts: KindleEnqueueResponse;
+  } | null>(null);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -83,6 +102,8 @@ export function LibraryPage() {
       setSelectedId((prev) =>
         prev && res.items.some((b) => b.id === prev) ? prev : (res.items[0]?.id ?? null)
       );
+      // Only visible books stay selected, so that nothing hidden by a filter is sent.
+      setCheckedIds((prev) => new Set(res.items.filter((b) => prev.has(b.id)).map((b) => b.id)));
     } catch (err) {
       showToast(err instanceof Error ? err.message : "No se pudo cargar la biblioteca.", "error");
     } finally {
@@ -118,6 +139,15 @@ export function LibraryPage() {
     [loadCatalog, showToast]
   );
   const formatJobs = useFormatJobs(handleJobsCompleted);
+
+  const kindleQueue = useKindleQueue();
+  // Deliveries come oldest first, so the last one of each book wins.
+  const latestDeliveries = useMemo(
+    () => new Map(kindleQueue?.deliveries.map((d) => [d.bookId, d])),
+    [kindleQueue]
+  );
+  const wasSentToKindle = (bookId: string) =>
+    kindleQueue?.deliveries.some((d) => d.bookId === bookId && d.status === "sent") ?? false;
 
   const selectedBook = books.find((b) => b.id === selectedId) ?? null;
   const selectedExports = formatJobs.filter((j) => j.kind === "pdf-export" && j.bookId === selectedId);
@@ -212,6 +242,57 @@ export function LibraryPage() {
       showToast(err instanceof Error ? err.message : "No se pudo cancelar la conversión.", "error");
     }
   };
+
+  const toggleChecked = (book: CatalogBookDto) =>
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(book.id)) next.add(book.id);
+      return next;
+    });
+
+  const runKindleAction = async (action: () => Promise<void>) => {
+    setKindleBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "No se pudo completar la acción del Kindle.", "error");
+    } finally {
+      setKindleBusy(false);
+    }
+  };
+
+  const queueForKindle = async (request: KindleDeliveryRequest) => {
+    const { queued, alreadySent, alreadyQueued } = await api.sendToKindle(request);
+    if (queued > 0) {
+      showToast(queued === 1 ? "Libro añadido a la cola del Kindle." : `${queued} libros añadidos a la cola del Kindle.`, "success");
+    } else if (alreadySent + alreadyQueued > 0) {
+      showToast("No hay nada nuevo que enviar: ya se envió o está en la cola.", "info");
+    } else {
+      showToast("No se encontró ningún EPUB que enviar.", "error");
+    }
+  };
+
+  /** Bulk deliveries ask for confirmation; a single book from the inspector does not. */
+  const handleSendToKindle = (request: KindleDeliveryRequest, confirm: boolean) =>
+    runKindleAction(async () => {
+      if (!(await api.getKindleSettings()).isConfigured) {
+        showToast("Configura primero el envío al Kindle.", "info");
+        navigate("/ajustes#kindle");
+        return;
+      }
+      if (confirm) {
+        setKindleConfirm({ request, counts: await api.sendToKindle({ ...request, dryRun: true }) });
+      } else {
+        await queueForKindle(request);
+      }
+    });
+
+  const handleConfirmKindle = (request: KindleDeliveryRequest) =>
+    runKindleAction(async () => {
+      await queueForKindle(request);
+      setKindleConfirm(null);
+      setCheckedIds(new Set());
+    });
 
   const handleOpenFolder = async (book: CatalogBookDto) => {
     setOpeningId(book.id);
@@ -321,6 +402,16 @@ export function LibraryPage() {
             </Button>
 
             <Button
+              variant="secondary"
+              size="sm"
+              icon={<Send className="w-4 h-4" />}
+              onClick={() => void handleSendToKindle({ all: true }, true)}
+              disabled={kindleBusy || facets.counts.all === 0}
+            >
+              Enviar biblioteca al Kindle
+            </Button>
+
+            <Button
               variant="primary"
               size="sm"
               loading={importing}
@@ -390,6 +481,12 @@ export function LibraryPage() {
 
       <FormatJobsPanel jobs={formatJobs} onCancel={(job) => void handleCancelJob(job)} />
 
+      <KindleQueuePanel
+        queue={kindleQueue}
+        busy={kindleBusy}
+        onControl={(action) => void runKindleAction(() => api.controlKindleQueue(action))}
+      />
+
       {!loading && facets.counts.all === 0 ? (
         <Card className="py-16 text-center flex flex-col items-center justify-center">
           <div className="w-14 h-14 rounded-2xl bg-[#1B2130] border border-[#2A3347] flex items-center justify-center mb-4">
@@ -432,6 +529,30 @@ export function LibraryPage() {
           />
 
           <section aria-label="Catálogo de libros" className="min-w-0">
+            {!loading && books.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 mb-3 text-xs text-[#93A0B8]">
+                <Button variant="ghost" size="sm" onClick={() => setCheckedIds(new Set(books.map((b) => b.id)))}>
+                  Seleccionar todos
+                </Button>
+                {checkedIds.size > 0 && (
+                  <>
+                    <span>{checkedIds.size === 1 ? "1 seleccionado" : `${checkedIds.size} seleccionados`}</span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Send className="w-3.5 h-3.5" />}
+                      disabled={kindleBusy}
+                      onClick={() => void handleSendToKindle({ bookIds: [...checkedIds] }, true)}
+                    >
+                      Enviar selección al Kindle
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setCheckedIds(new Set())}>
+                      Limpiar selección
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
             {loading ? (
               <Card className="py-12 text-center text-sm text-[#93A0B8]">Cargando libros…</Card>
             ) : books.length === 0 ? (
@@ -444,48 +565,67 @@ export function LibraryPage() {
                 selectedId={selectedId}
                 onSelect={(b) => setSelectedId(b.id)}
                 onOpenReader={(b) => navigate(`/biblioteca/${encodeURIComponent(b.id)}/leer`)}
+                checkedIds={checkedIds}
+                onToggleChecked={toggleChecked}
+                deliveries={latestDeliveries}
               />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
                 {books.map((book) => {
                   const selected = book.id === selectedId;
+                  const delivery = latestDeliveries.get(book.id);
                   return (
-                    <button
-                      key={book.id}
-                      type="button"
-                      onClick={() => setSelectedId(book.id)}
-                      onDoubleClick={() => {
-                        if (book.hasReader) navigate(`/biblioteca/${encodeURIComponent(book.id)}/leer`);
-                      }}
-                      className={`text-left rounded-2xl bg-[#131720] border overflow-hidden transition-all cursor-pointer ${
-                        selected
-                          ? "border-[#F59E0B] ring-1 ring-[#F59E0B]/40"
-                          : "border-[#252C3D] hover:border-[#3A4560]"
-                      }`}
-                    >
-                      <div className="aspect-[3/4] bg-[#1B2130] relative flex items-center justify-center overflow-hidden">
-                        {book.coverUrl ? (
-                          <img
-                            src={book.coverUrl}
-                            alt={`Portada de ${book.title}`}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <BookOpen className="w-10 h-10 text-[#64728C]" />
-                        )}
-                        {book.audioStatus === "ready" && (
-                          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/90 text-[#0B0D12] inline-flex items-center gap-1">
-                            <Headphones className="w-3 h-3" />
-                            {(book.audioFormat ?? "audio").toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                      <div className="p-3">
-                        <p className="text-sm font-semibold text-[#EDF0F7] truncate">{book.title}</p>
-                        <p className="text-xs text-[#93A0B8] truncate mt-0.5">{book.author}</p>
-                      </div>
-                    </button>
+                    <div key={book.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(book.id)}
+                        onDoubleClick={() => {
+                          if (book.hasReader) navigate(`/biblioteca/${encodeURIComponent(book.id)}/leer`);
+                        }}
+                        className={`w-full text-left rounded-2xl bg-[#131720] border overflow-hidden transition-all cursor-pointer ${
+                          selected
+                            ? "border-[#F59E0B] ring-1 ring-[#F59E0B]/40"
+                            : "border-[#252C3D] hover:border-[#3A4560]"
+                        }`}
+                      >
+                        <div className="aspect-[3/4] bg-[#1B2130] relative flex items-center justify-center overflow-hidden">
+                          {book.coverUrl ? (
+                            <img
+                              src={book.coverUrl}
+                              alt={`Portada de ${book.title}`}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <BookOpen className="w-10 h-10 text-[#64728C]" />
+                          )}
+                          {book.audioStatus === "ready" && (
+                            <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/90 text-[#0B0D12] inline-flex items-center gap-1">
+                              <Headphones className="w-3 h-3" />
+                              {(book.audioFormat ?? "audio").toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <p className="text-sm font-semibold text-[#EDF0F7] truncate">{book.title}</p>
+                          <p className="text-xs text-[#93A0B8] truncate mt-0.5">{book.author}</p>
+                          {delivery && (
+                            <div className="mt-1.5">
+                              <KindleStatusBadge status={delivery.status} />
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                      <label className="absolute top-0 left-0 p-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          aria-label={`Seleccionar ${book.title}`}
+                          checked={checkedIds.has(book.id)}
+                          onChange={() => toggleChecked(book)}
+                          className="w-4 h-4 accent-[#F59E0B] cursor-pointer"
+                        />
+                      </label>
+                    </div>
                   );
                 })}
               </div>
@@ -503,6 +643,12 @@ export function LibraryPage() {
             exporting={requestingExportId === selectedBook?.id || selectedExports.some(isPendingJob)}
             pdfReady={selectedExports.some((j) => j.status === "completed")}
             calibre={calibre}
+            onSendToKindle={(b) =>
+              void handleSendToKindle({ bookIds: [b.id], resend: wasSentToKindle(b.id) }, false)
+            }
+            sendingToKindle={kindleBusy}
+            sentToKindle={selectedBook !== null && wasSentToKindle(selectedBook.id)}
+            latestDelivery={selectedBook ? latestDeliveries.get(selectedBook.id) : undefined}
           />
         </div>
       )}
@@ -513,6 +659,13 @@ export function LibraryPage() {
         title="Seleccionar carpeta de libros (EPUB)"
         onSelect={(path) => void handleSelectFolder(path)}
         onClose={() => setFolderModalOpen(false)}
+      />
+
+      <KindleConfirmModal
+        counts={kindleConfirm?.counts ?? null}
+        busy={kindleBusy}
+        onConfirm={() => kindleConfirm && void handleConfirmKindle(kindleConfirm.request)}
+        onClose={() => setKindleConfirm(null)}
       />
 
       <EditMetadataModal

@@ -58,7 +58,7 @@ public sealed class KindleDeliveryService(
         }
     }
 
-    /// <summary>Queues books and starts sending, unless the queue was already paused.</summary>
+    /// <summary>Queues books and starts sending, unless the queue was already paused or it is a dry run.</summary>
     public async Task<KindleEnqueueResponse> EnqueueAsync(KindleDeliveryRequest request, CancellationToken ct = default)
     {
         var candidates = new List<(string BookId, string Sha256)>();
@@ -102,7 +102,7 @@ public sealed class KindleDeliveryService(
                 }
             }
 
-            if (queued.Count > 0)
+            if (queued.Count > 0 && !request.DryRun)
             {
                 deliveries.Enqueue(queued, recipient);
                 if (!wasPaused)
