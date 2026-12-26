@@ -12,6 +12,7 @@ const initialSettings: SettingsResponse = {
     ollamaUrl: "http://localhost:11434",
     ollamaModel: "qwen3:8b",
     ffmpegOverride: "",
+    calibreOverride: "",
     defaultSpeed: 1.0,
     defaultFormat: "opus",
     deleteChapterWavsAfterExport: true,
@@ -21,6 +22,7 @@ const initialSettings: SettingsResponse = {
   ffmpeg: { found: true, resolvedPath: "C:\\ffmpeg\\bin\\ffmpeg.exe", message: "Usando: C:\\ffmpeg\\bin\\ffmpeg.exe" },
   effectivePiperModelDir: "C:\\models\\piper",
   piperAutoDetected: false,
+  calibre: { found: true, resolvedPath: "C:\\Program Files\\Calibre2", message: "Usando: C:\\Program Files\\Calibre2" },
 };
 
 describe("SettingsPage", () => {
@@ -139,6 +141,28 @@ describe("SettingsPage", () => {
     await waitFor(() => {
       expect(screen.getByText(/el modelo 'qwen3:8b' está disponible/i)).toBeInTheDocument();
       expect(screen.getByRole("option", { name: "llama3.1:8b" })).toBeInTheDocument();
+    });
+  });
+
+  it("shows the Calibre status and saves its folder override", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => initialSettings });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ToastProvider>
+        <SettingsPage />
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText("Usando: C:\\Program Files\\Calibre2")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Carpeta de Calibre"), "D:\\Calibre");
+    await user.click(screen.getByRole("button", { name: /guardar cambios/i }));
+
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(([, opts]) => (opts as RequestInit)?.method === "PUT");
+      expect(JSON.parse((put![1] as RequestInit).body as string).calibreOverride).toBe("D:\\Calibre");
     });
   });
 

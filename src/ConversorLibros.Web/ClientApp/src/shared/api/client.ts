@@ -4,6 +4,7 @@ import type {
   ConversionStateDto,
   FileSystemBrowseResponse,
   FolderScanSummaryDto,
+  FormatJobDto,
   ImportBooksResponse,
   InspectedBookDto,
   CreateReaderBookmarkRequest,
@@ -125,6 +126,21 @@ export const api = {
     const res = await fetch(`/api/library/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
+    if (!res.ok) await parseJson(res);
+  },
+
+  /** Queues the export; 503 when Calibre is not available. */
+  async exportPdf(id: string): Promise<FormatJobDto> {
+    const res = await fetch(api.pdfDownloadUrl(id), { method: "POST" });
+    return parseJson<FormatJobDto>(res);
+  },
+
+  pdfDownloadUrl(id: string): string {
+    return `/api/library/${encodeURIComponent(id)}/formats/pdf`;
+  },
+
+  async cancelFormatJob(jobId: string): Promise<void> {
+    const res = await fetch(`/api/formats/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
     if (!res.ok) await parseJson(res);
   },
 

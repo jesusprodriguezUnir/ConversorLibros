@@ -4,6 +4,7 @@ export interface WebSettings {
   ollamaUrl: string;
   ollamaModel: string;
   ffmpegOverride: string;
+  calibreOverride: string;
   defaultSpeed: number;
   defaultFormat: "opus" | "m4b";
   booksRoot?: string;
@@ -22,12 +23,20 @@ export interface FfmpegStatus {
   message: string;
 }
 
+export interface CalibreStatus {
+  found: boolean;
+  /** Folder that contains the Calibre command-line tools. */
+  resolvedPath: string | null;
+  message: string;
+}
+
 export interface SettingsResponse {
   settings: WebSettings;
   piper: PiperValidationStatus;
   ffmpeg: FfmpegStatus;
   effectivePiperModelDir: string;
   piperAutoDetected: boolean;
+  calibre: CalibreStatus;
 }
 
 export interface TestOllamaResponse {
@@ -146,10 +155,25 @@ export interface SetLibraryFolderResponse {
 
 export interface ImportBookResultDto {
   fileName: string;
-  status: "imported" | "skipped" | "error";
+  /** PDFs are "queued": they join the catalog when their format job completes. */
+  status: "imported" | "skipped" | "error" | "queued";
   bookId: string | null;
   title: string | null;
   reason: string | null;
+  jobId: string | null;
+}
+
+export interface FormatJobDto {
+  id: string;
+  kind: "pdf-import" | "pdf-export";
+  fileName: string;
+  /** Imports have no book until they complete. */
+  bookId: string | null;
+  title: string | null;
+  status: "queued" | "running" | "completed" | "error" | "cancelled";
+  warning: string | null;
+  error: string | null;
+  createdAt: string;
 }
 
 export interface ImportBooksResponse {

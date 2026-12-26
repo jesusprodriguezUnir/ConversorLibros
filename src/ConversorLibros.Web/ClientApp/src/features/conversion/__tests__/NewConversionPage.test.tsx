@@ -32,6 +32,7 @@ const validSettings: SettingsResponse = {
     ollamaUrl: "http://localhost:11434",
     ollamaModel: "qwen3:8b",
     ffmpegOverride: "",
+    calibreOverride: "",
     defaultSpeed: 1.0,
     defaultFormat: "opus",
     deleteChapterWavsAfterExport: true,
@@ -41,6 +42,7 @@ const validSettings: SettingsResponse = {
   ffmpeg: { found: true, resolvedPath: "ffmpeg.exe", message: "Usando: ffmpeg.exe" },
   effectivePiperModelDir: "C:\\models\\piper",
   piperAutoDetected: false,
+  calibre: { found: true, resolvedPath: "C:\\Calibre2", message: "Usando: C:\\Calibre2" },
 };
 
 const inspectedBook: InspectedBookDto = {

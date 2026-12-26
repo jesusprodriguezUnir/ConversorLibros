@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FolderSearch, Save, Plug, Cpu, HardDrive, Bot } from "lucide-react";
+import { FolderSearch, Save, Plug, Cpu, HardDrive, Bot, FileText } from "lucide-react";
 import { api } from "../../shared/api/client";
 import type { SettingsResponse, TestOllamaResponse, WebSettings } from "../../shared/api/types";
 import { Button } from "../../shared/components/Button";
@@ -8,7 +8,13 @@ import { useToast } from "../../shared/components/Toast";
 import { HealthBadge } from "./HealthBadge";
 import { FolderBrowserModal } from "./FolderBrowserModal";
 
-type BrowseTarget = "piper" | "output" | null;
+type BrowseTarget = "piper" | "output" | "calibre";
+
+const BROWSE_TARGETS = {
+  piper: { field: "piperModelDir", title: "Seleccionar carpeta del modelo Piper" },
+  output: { field: "outputRoot", title: "Seleccionar carpeta de salida" },
+  calibre: { field: "calibreOverride", title: "Seleccionar carpeta de Calibre" },
+} as const;
 
 export function SettingsPage() {
   const { showToast } = useToast();
@@ -20,6 +26,7 @@ export function SettingsPage() {
     ollamaUrl: "",
     ollamaModel: "",
     ffmpegOverride: "",
+    calibreOverride: "",
     defaultSpeed: 1.0,
     defaultFormat: "opus",
     deleteChapterWavsAfterExport: true,
@@ -31,7 +38,8 @@ export function SettingsPage() {
 
   const [testingOllama, setTestingOllama] = useState(false);
   const [ollamaResult, setOllamaResult] = useState<TestOllamaResponse | null>(null);
-  const [browseTarget, setBrowseTarget] = useState<BrowseTarget>(null);
+  const [browseTarget, setBrowseTarget] = useState<BrowseTarget | null>(null);
+  const browse = browseTarget && BROWSE_TARGETS[browseTarget];
 
   useEffect(() => {
     api
@@ -293,6 +301,52 @@ export function SettingsPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#1B2130] border border-[#2A3347] flex items-center justify-center">
+              <FileText className="w-4 h-4 text-[#F59E0B]" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-[#EDF0F7]">Conversión de formatos (Calibre)</h2>
+              <p className="text-xs text-[#93A0B8]">
+                Opcional para importar libros en PDF y exportar los tuyos a PDF
+              </p>
+            </div>
+          </div>
+          {status && <HealthBadge status={status.calibre.found ? "ready" : "missing"} />}
+        </div>
+
+        <div>
+          <label className="block text-xs text-[#93A0B8] mb-1.5">
+            Carpeta de Calibre (vacío = detección automática)
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={form.calibreOverride}
+              onChange={(e) => setForm((f) => ({ ...f, calibreOverride: e.target.value }))}
+              placeholder="Automático (PATH / Archivos de programa)"
+              aria-label="Carpeta de Calibre"
+              className="flex-1 px-3.5 py-2 rounded-xl bg-[#0B0D12] border border-[#252C3D] focus:border-[#F59E0B] focus:outline-none font-mono text-xs text-[#EDF0F7]"
+            />
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<FolderSearch className="w-4 h-4" />}
+              onClick={() => setBrowseTarget("calibre")}
+            >
+              Examinar
+            </Button>
+          </div>
+          {status && (
+            <p className={`text-xs mt-1.5 font-mono ${status.calibre.found ? "text-[#93A0B8]" : "text-rose-300"}`}>
+              {status.calibre.message}
+            </p>
+          )}
+        </div>
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#1B2130] border border-[#2A3347] flex items-center justify-center">
               <Bot className="w-4 h-4 text-[#F59E0B]" />
             </div>
             <div>
@@ -390,19 +444,11 @@ export function SettingsPage() {
 
       <FolderBrowserModal
         open={browseTarget !== null}
-        title={
-          browseTarget === "piper"
-            ? "Seleccionar carpeta del modelo Piper"
-            : "Seleccionar carpeta de salida"
-        }
-        initialPath={browseTarget === "piper" ? form.piperModelDir : form.outputRoot}
+        title={browse?.title ?? ""}
+        initialPath={browse ? form[browse.field] : undefined}
         onClose={() => setBrowseTarget(null)}
         onSelect={(path) => {
-          if (browseTarget === "piper") {
-            setForm((f) => ({ ...f, piperModelDir: path }));
-          } else if (browseTarget === "output") {
-            setForm((f) => ({ ...f, outputRoot: path }));
-          }
+          if (browse) setForm((f) => ({ ...f, [browse.field]: path }));
         }}
       />
     </div>

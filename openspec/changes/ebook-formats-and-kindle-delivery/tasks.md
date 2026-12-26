@@ -45,10 +45,10 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 5. Format UI
 
-- [ ] 5.1 Add API client functions and types for format jobs and Calibre status
-- [ ] 5.2 Accept PDFs in the library import control and show job progress, warnings and errors
-- [ ] 5.3 Add PDF export and download to `BookInspectorPanel`, disabled with a hint when Calibre is missing
-- [ ] 5.4 Show the Calibre status and folder override in `SettingsPage`
+- [x] 5.1 Add API client functions and types for format jobs and Calibre status
+- [x] 5.2 Accept PDFs in the library import control and show job progress, warnings and errors
+- [x] 5.3 Add PDF export and download to `BookInspectorPanel`, disabled with a hint when Calibre is missing
+- [x] 5.4 Show the Calibre status and folder override in `SettingsPage`
 
 ## 6. Kindle configuration and SMTP
 
