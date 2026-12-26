@@ -52,10 +52,10 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 6. Kindle configuration and SMTP
 
-- [ ] 6.1 Add `MailKit` and `System.Security.Cryptography.ProtectedData` to the Web project
-- [ ] 6.2 Add the Kindle settings store and the DPAPI credential store, testing that the password is in neither the JSON file nor any response
-- [ ] 6.3 Add `IKindleMailSender` and its MailKit implementation: mandatory TLS, announced size limit, streamed attachment
-- [ ] 6.4 Add `GET` and `PUT /api/kindle/settings` and `POST /api/kindle/test`, with address validation
+- [x] 6.1 Add `MailKit` and `System.Security.Cryptography.ProtectedData` to the Web project
+- [x] 6.2 Add the Kindle settings store and the DPAPI credential store, testing that the password is in neither the JSON file nor any response
+- [x] 6.3 Add `IKindleMailSender` and its MailKit implementation: mandatory TLS, announced size limit, streamed attachment
+- [x] 6.4 Add `GET` and `PUT /api/kindle/settings` and `POST /api/kindle/test`, with address validation
 
 ## 7. Kindle queue
 

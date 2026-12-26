@@ -2,6 +2,7 @@ using System.Text.Json;
 using ConversorLibros.Web.Endpoints;
 using ConversorLibros.Web.Services;
 using ConversorLibros.Web.Services.Formats;
+using ConversorLibros.Web.Services.Kindle;
 using ConversorLibros.Web.Services.Library;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,6 +40,9 @@ builder.Services.AddSingleton<IEbookConverterProvider, CalibreConverterProvider>
 builder.Services.AddSingleton<FormatJobManager>();
 builder.Services.AddSingleton<PdfImportService>();
 builder.Services.AddSingleton<PdfExportService>();
+builder.Services.AddSingleton<KindleCredentialStore>();
+builder.Services.AddSingleton<KindleSettingsStore>();
+builder.Services.AddSingleton<IKindleMailSender, MailKitKindleMailSender>();
 builder.Services.AddSingleton<UploadedBookStore>();
 builder.Services.AddSingleton<LibraryBookResolver>();
 builder.Services.AddSingleton<ReaderStore>();
@@ -57,6 +61,7 @@ app.MapReaderEndpoints();
 app.MapBookEndpoints();
 app.MapConversionEndpoints();
 app.MapFormatEndpoints();
+app.MapKindleEndpoints();
 
 app.MapFallback(async context =>
 {
