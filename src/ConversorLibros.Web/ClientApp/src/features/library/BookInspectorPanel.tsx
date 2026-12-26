@@ -1,7 +1,7 @@
-import { BookOpen, Download, FolderOpen, Headphones, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, Download, FileText, FolderOpen, Headphones, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../../shared/api/client";
-import type { CatalogBookDto } from "../../shared/api/types";
+import type { CalibreStatus, CatalogBookDto } from "../../shared/api/types";
 import { Button } from "../../shared/components/Button";
 
 interface BookInspectorPanelProps {
@@ -11,6 +11,11 @@ interface BookInspectorPanelProps {
   onDelete: (book: CatalogBookDto) => void;
   opening: boolean;
   deleting: boolean;
+  onExportPdf: (book: CatalogBookDto) => void;
+  exporting: boolean;
+  pdfReady: boolean;
+  /** Null while the status is unknown. */
+  calibre: CalibreStatus | null;
 }
 
 export function BookInspectorPanel({
@@ -20,6 +25,10 @@ export function BookInspectorPanel({
   onDelete,
   opening,
   deleting,
+  onExportPdf,
+  exporting,
+  pdfReady,
+  calibre,
 }: BookInspectorPanelProps) {
   if (!book) {
     return (
@@ -155,6 +164,33 @@ export function BookInspectorPanel({
           Quitar
         </Button>
       </div>
+
+      {book.hasEpub && (
+        <div className="space-y-2 pt-3 border-t border-[#252C3D]">
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={exporting}
+            disabled={calibre?.found === false}
+            icon={<FileText className="w-3.5 h-3.5" />}
+            onClick={() => onExportPdf(book)}
+            className="w-full"
+          >
+            {exporting ? "Exportando PDF…" : "Exportar PDF"}
+          </Button>
+          {pdfReady && !exporting && (
+            <a
+              href={api.pdfDownloadUrl(book.id)}
+              download
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1B2130] text-[#EDF0F7] border border-[#2A3347] hover:bg-[#252C3D] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Descargar PDF
+            </a>
+          )}
+          {calibre?.found === false && <p className="text-[11px] text-amber-300">{calibre.message}</p>}
+        </div>
+      )}
 
       <dl className="text-xs space-y-1.5 pt-2 border-t border-[#252C3D] text-[#93A0B8]">
         {book.chapterCount > 0 && (

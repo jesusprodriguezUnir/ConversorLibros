@@ -12,15 +12,17 @@ import {
   Upload,
 } from "lucide-react";
 import { api } from "../../shared/api/client";
-import type { CatalogBookDto, LibraryFacetsDto } from "../../shared/api/types";
+import type { CalibreStatus, CatalogBookDto, FormatJobDto, LibraryFacetsDto } from "../../shared/api/types";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
 import { useToast } from "../../shared/components/Toast";
 import { FolderBrowserModal } from "../settings/FolderBrowserModal";
 import { BookInspectorPanel } from "./BookInspectorPanel";
 import { EditMetadataModal } from "./EditMetadataModal";
+import { FormatJobsPanel } from "./FormatJobsPanel";
 import { LibraryFacetsSidebar, type LibraryFilters } from "./LibraryFacetsSidebar";
 import { LibraryTableView } from "./LibraryTableView";
+import { isPendingJob, useFormatJobs } from "./useFormatJobs";
 
 type ViewMode = "table" | "grid";
 type SortField = "title" | "author" | "series" | "created_at" | "last_read_at";
@@ -60,6 +62,8 @@ export function LibraryPage() {
   const [editingBook, setEditingBook] = useState<CatalogBookDto | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [requestingExportId, setRequestingExportId] = useState<string | null>(null);
+  const [calibre, setCalibre] = useState<CalibreStatus | null>(null);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -90,7 +94,33 @@ export function LibraryPage() {
     void loadCatalog();
   }, [loadCatalog]);
 
+  useEffect(() => {
+    api
+      .getSettings()
+      .then((res) => setCalibre(res.calibre))
+      .catch(() => {
+        // Unknown status: exporting stays enabled and the server explains what is missing.
+      });
+  }, []);
+
+  const handleJobsCompleted = useCallback(
+    (completed: FormatJobDto[]) => {
+      for (const job of completed) {
+        showToast(
+          job.kind === "pdf-export"
+            ? `El PDF de "${job.title}" está listo para descargar.`
+            : `"${job.title}" añadido a la biblioteca.`,
+          "success"
+        );
+      }
+      if (completed.some((job) => job.kind === "pdf-import")) void loadCatalog();
+    },
+    [loadCatalog, showToast]
+  );
+  const formatJobs = useFormatJobs(handleJobsCompleted);
+
   const selectedBook = books.find((b) => b.id === selectedId) ?? null;
+  const selectedExports = formatJobs.filter((j) => j.kind === "pdf-export" && j.bookId === selectedId);
 
   const handleSelectFolder = async (path: string) => {
     setFolderModalOpen(false);
@@ -128,28 +158,31 @@ export function LibraryPage() {
   };
 
   const handleImportFiles = async (fileList: FileList | File[]) => {
-    const epubs = Array.from(fileList).filter((f) => f.name.toLowerCase().endsWith(".epub"));
-    if (epubs.length === 0) {
-      showToast("Selecciona uno o más archivos .epub.", "info");
+    const files = Array.from(fileList).filter((f) => /\.(epub|pdf)$/i.test(f.name));
+    if (files.length === 0) {
+      showToast("Selecciona uno o más archivos .epub o .pdf.", "info");
       return;
     }
 
     if (!booksRoot) {
-      showToast("Elige primero una carpeta de libros donde guardar y leer tus EPUBs.", "info");
+      showToast("Elige primero una carpeta de libros donde guardar y leer tus libros.", "info");
       setFolderModalOpen(true);
       return;
     }
 
     setImporting(true);
     try {
-      const { results } = await api.importBooks(epubs);
+      const { results } = await api.importBooks(files);
       const imported = results.filter((r) => r.status === "imported").length;
       const skipped = results.filter((r) => r.status === "skipped").length;
+      const queued = results.filter((r) => r.status === "queued").length;
       const errors = results.filter((r) => r.status === "error").length;
+      const reasons = new Set(results.flatMap((r) => (r.status === "error" && r.reason ? [r.reason] : [])));
       const parts = [
         imported > 0 ? `${imported} añadido(s)` : null,
         skipped > 0 ? `${skipped} duplicado(s) omitido(s)` : null,
-        errors > 0 ? `${errors} con error` : null,
+        queued > 0 ? `${queued} PDF en conversión` : null,
+        errors > 0 ? [`${errors} con error`, ...reasons].join(": ") : null,
       ].filter(Boolean);
       showToast(parts.join(" · ") || "Sin cambios.", errors > 0 ? "info" : "success");
       await loadCatalog();
@@ -158,6 +191,25 @@ export function LibraryPage() {
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleExportPdf = async (book: CatalogBookDto) => {
+    setRequestingExportId(book.id);
+    try {
+      await api.exportPdf(book.id);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "No se pudo exportar el libro.", "error");
+    } finally {
+      setRequestingExportId(null);
+    }
+  };
+
+  const handleCancelJob = async (job: FormatJobDto) => {
+    try {
+      await api.cancelFormatJob(job.id);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "No se pudo cancelar la conversión.", "error");
     }
   };
 
@@ -213,7 +265,7 @@ export function LibraryPage() {
           <div className="rounded-2xl border-2 border-dashed border-[#F59E0B] bg-[#131720] px-10 py-8 text-center">
             <Upload className="w-10 h-10 text-[#F59E0B] mx-auto mb-3" />
             <p className="text-base font-semibold text-[#EDF0F7]">
-              Suelta tus archivos .epub para añadirlos a tu carpeta
+              Suelta tus archivos .epub o .pdf para añadirlos a tu carpeta
             </p>
           </div>
         </div>
@@ -222,7 +274,7 @@ export function LibraryPage() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".epub"
+        accept=".epub,.pdf"
         multiple
         className="hidden"
         onChange={(e) => {
@@ -336,6 +388,8 @@ export function LibraryPage() {
         </div>
       </header>
 
+      <FormatJobsPanel jobs={formatJobs} onCancel={(job) => void handleCancelJob(job)} />
+
       {!loading && facets.counts.all === 0 ? (
         <Card className="py-16 text-center flex flex-col items-center justify-center">
           <div className="w-14 h-14 rounded-2xl bg-[#1B2130] border border-[#2A3347] flex items-center justify-center mb-4">
@@ -346,7 +400,7 @@ export function LibraryPage() {
           </h2>
           <p className="text-sm text-[#93A0B8] max-w-md mt-1.5">
             {booksRoot
-              ? "Arrastra archivos .epub aquí o pulsa Añadir libros para empezar a llenar tu biblioteca."
+              ? "Arrastra archivos .epub o .pdf aquí o pulsa Añadir libros para empezar a llenar tu biblioteca."
               : "Elige una carpeta de tu PC con archivos .epub (incluso en subcarpetas) para indexarlos sin duplicarlos."}
           </p>
           <div className="mt-6 flex items-center gap-3">
@@ -445,6 +499,10 @@ export function LibraryPage() {
             onDelete={(b) => void handleDelete(b)}
             opening={openingId === selectedBook?.id}
             deleting={deletingId === selectedBook?.id}
+            onExportPdf={(b) => void handleExportPdf(b)}
+            exporting={requestingExportId === selectedBook?.id || selectedExports.some(isPendingJob)}
+            pdfReady={selectedExports.some((j) => j.status === "completed")}
+            calibre={calibre}
           />
         </div>
       )}

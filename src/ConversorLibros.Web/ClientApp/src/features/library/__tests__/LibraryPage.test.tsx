@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { ToastProvider } from "../../../shared/components/Toast";
+import { FakeEventSource } from "../../../test/fakeEventSource";
 import { LibraryPage } from "../LibraryPage";
 import type { LibraryCatalogResponse } from "../../../shared/api/types";
 
@@ -80,6 +81,7 @@ const sampleCatalog: LibraryCatalogResponse = {
 describe("LibraryPage (Calibre 3-pane)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.stubGlobal("EventSource", FakeEventSource);
   });
 
   afterEach(() => {
@@ -156,14 +158,15 @@ describe("LibraryPage (Calibre 3-pane)", () => {
 
   it("calls POST /api/library/scan when clicking Escanear", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: async () => sampleCatalog })
-      .mockResolvedValueOnce({
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve({
         ok: true,
-        json: async () => ({ added: 1, updated: 0, unchanged: 2, removed: 0, errors: [] }),
+        json: async () =>
+          url === "/api/library/scan"
+            ? { added: 1, updated: 0, unchanged: 2, removed: 0, errors: [] }
+            : sampleCatalog,
       })
-      .mockResolvedValueOnce({ ok: true, json: async () => sampleCatalog });
+    );
 
     vi.stubGlobal("fetch", fetchMock);
 
