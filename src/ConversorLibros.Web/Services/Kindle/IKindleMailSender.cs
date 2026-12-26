@@ -24,6 +24,9 @@ public enum KindleMailFailure
 {
     NotConfigured,
     Connection,
+
+    /// <summary>The connection was lost while sending, so the message may have been accepted.</summary>
+    Interrupted,
     Tls,
     Credentials,
     Quota,

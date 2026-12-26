@@ -346,7 +346,8 @@ public sealed class KindleDeliveryService(
             return null;
         }
         catch (KindleMailException ex) when (
-            ex.Failure is KindleMailFailure.NotConfigured or KindleMailFailure.Credentials or KindleMailFailure.Quota)
+            ex.Failure is KindleMailFailure.NotConfigured or KindleMailFailure.Credentials or KindleMailFailure.Quota
+                or KindleMailFailure.Connection or KindleMailFailure.Tls)
         {
             // Every other book would fail for the same reason, so this one also goes back to the queue.
             Update(() => deliveries.Requeue(id));
@@ -356,7 +357,9 @@ public sealed class KindleDeliveryService(
         {
             logger.LogWarning("Kindle delivery {DeliveryId} failed: {Failure}.", id, ex.Failure);
             Update(() => deliveries.Finish(id, ex.Failure == KindleMailFailure.TooLarge ? "too_large" : "failed", ex.Message));
-            return null;
+
+            // An interrupted book may have arrived, so it is not queued again: the user decides.
+            return ex.Failure == KindleMailFailure.Interrupted ? ex.Message : null;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

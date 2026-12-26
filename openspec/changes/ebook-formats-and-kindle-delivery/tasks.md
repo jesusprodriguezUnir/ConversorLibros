@@ -67,7 +67,7 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 8. Kindle UI
 
-- [ ] 8.1 Add the Kindle section to `SettingsPage` with the connection test and the Amazon setup steps
+- [x] 8.1 Add the Kindle section to `SettingsPage` with the connection test and the Amazon setup steps
 - [ ] 8.2 Add multi-selection to the table and grid views
 - [ ] 8.3 Add send actions for the inspector, the selection and the whole library, with the bulk confirmation
 - [ ] 8.4 Show delivery state per book and queue progress with cancel and resume

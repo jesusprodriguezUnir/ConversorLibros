@@ -62,7 +62,10 @@ public sealed class MailKitKindleMailSender : IKindleMailSender
         }
         catch (Exception ex) when (IsConnectionError(ex))
         {
-            throw ConnectionFailure(account, ex);
+            throw new KindleMailException(
+                KindleMailFailure.Interrupted,
+                "Se perdió la conexión con el servidor de correo durante un envío. Comprueba si el libro ha llegado antes de enviarlo otra vez.",
+                ex);
         }
 
         await DisconnectAsync(client);
