@@ -40,8 +40,8 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 4. PDF export
 
-- [ ] 4.1 Add the export job writing to `.library-cache/<bookId>/formats/`, keyed by EPUB hash
-- [ ] 4.2 Add `POST` and `GET /api/library/{id}/formats/pdf`, with path containment and stale export tests
+- [x] 4.1 Add the export job writing to `.library-cache/<bookId>/formats/`, keyed by EPUB hash
+- [x] 4.2 Add `POST` and `GET /api/library/{id}/formats/pdf`, with path containment and stale export tests
 
 ## 5. Format UI
 
