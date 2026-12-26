@@ -47,7 +47,7 @@ The system MUST send credentials and books only over a TLS connection with a val
 - **THEN** the response has status 200, `connected` false and a message about the credentials
 
 ### Requirement: Delivery requests
-`POST /api/kindle/deliveries` MUST accept either a list of book ids or the whole library, and return 202 with the number of queued and skipped books. It MUST return 400 when the Kindle is not configured. The recipient MUST always be the configured Kindle address and MUST NOT be accepted from the request.
+`POST /api/kindle/deliveries` MUST accept either a list of book ids or the whole library, and return 202 with the number of queued and skipped books. It MUST return 400 when the Kindle is not configured. The recipient MUST always be the configured Kindle address and MUST NOT be accepted from the request. A dry run MUST return the same numbers without queuing anything.
 
 #### Scenario: Selection
 - **GIVEN** a configured Kindle and three selected books with EPUB

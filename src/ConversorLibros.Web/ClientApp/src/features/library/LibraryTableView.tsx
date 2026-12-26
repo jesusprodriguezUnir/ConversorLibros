@@ -1,11 +1,16 @@
 import { BookOpen, Headphones } from "lucide-react";
-import type { CatalogBookDto } from "../../shared/api/types";
+import type { CatalogBookDto, KindleDeliveryDto } from "../../shared/api/types";
+import { KindleStatusBadge } from "./KindleStatusBadge";
 
 interface LibraryTableViewProps {
   books: CatalogBookDto[];
   selectedId: string | null;
   onSelect: (book: CatalogBookDto) => void;
   onOpenReader: (book: CatalogBookDto) => void;
+  checkedIds: ReadonlySet<string>;
+  onToggleChecked: (book: CatalogBookDto) => void;
+  /** Latest Kindle delivery by book id. */
+  deliveries: ReadonlyMap<string, KindleDeliveryDto>;
 }
 
 export function LibraryTableView({
@@ -13,6 +18,9 @@ export function LibraryTableView({
   selectedId,
   onSelect,
   onOpenReader,
+  checkedIds,
+  onToggleChecked,
+  deliveries,
 }: LibraryTableViewProps) {
   return (
     <div className="rounded-2xl bg-[#131720] border border-[#252C3D] overflow-hidden">
@@ -20,16 +28,19 @@ export function LibraryTableView({
         <table className="w-full text-left border-collapse text-sm">
           <thead>
             <tr className="border-b border-[#252C3D] text-[11px] uppercase tracking-wider text-[#93A0B8] bg-[#0F131B]">
+              <th className="w-9" aria-label="Selección" />
               <th className="py-2.5 px-3 font-semibold">Título</th>
               <th className="py-2.5 px-3 font-semibold">Autor</th>
               <th className="py-2.5 px-3 font-semibold">Serie</th>
               <th className="py-2.5 px-3 font-semibold">Estado</th>
+              <th className="py-2.5 px-3 font-semibold">Kindle</th>
               <th className="py-2.5 px-3 font-semibold text-right">Progreso</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#1E2433]">
             {books.map((book) => {
               const selected = book.id === selectedId;
+              const delivery = deliveries.get(book.id);
               return (
                 <tr
                   key={book.id}
@@ -43,6 +54,17 @@ export function LibraryTableView({
                       : "hover:bg-[#1B2130]/70 text-[#CBD5E1]"
                   }`}
                 >
+                  <td onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                    <label className="flex justify-center py-4 pl-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        aria-label={`Seleccionar ${book.title}`}
+                        checked={checkedIds.has(book.id)}
+                        onChange={() => onToggleChecked(book)}
+                        className="w-4 h-4 accent-[#F59E0B] cursor-pointer"
+                      />
+                    </label>
+                  </td>
                   <td className="py-2.5 px-3 font-medium text-[#EDF0F7] max-w-[260px]">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {book.coverUrl ? (
@@ -82,6 +104,9 @@ export function LibraryTableView({
                         EPUB
                       </span>
                     )}
+                  </td>
+                  <td className="py-2.5 px-3 text-xs text-[#93A0B8]">
+                    {delivery ? <KindleStatusBadge status={delivery.status} /> : "—"}
                   </td>
                   <td className="py-2.5 px-3 text-right text-xs text-[#93A0B8] tabular-nums">
                     {book.readingPercent > 0 ? `${Math.round(book.readingPercent)}%` : "—"}

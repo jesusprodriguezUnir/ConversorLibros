@@ -54,6 +54,38 @@ export interface KindleTestResponse {
   message: string;
 }
 
+export interface KindleDeliveryRequest {
+  bookIds?: string[];
+  all?: boolean;
+  resend?: boolean;
+  /** Counts the books without queuing them. */
+  dryRun?: boolean;
+}
+
+export interface KindleEnqueueResponse {
+  queued: number;
+  alreadySent: number;
+  alreadyQueued: number;
+  noEpub: number;
+}
+
+export interface KindleDeliveryDto {
+  id: string;
+  bookId: string;
+  title: string;
+  status: "queued" | "sending" | "sent" | "failed" | "too_large" | "cancelled";
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface KindleQueueDto {
+  state: "idle" | "sending" | "paused";
+  pauseReason: string | null;
+  /** Oldest first. */
+  deliveries: KindleDeliveryDto[];
+}
+
 export interface SettingsResponse {
   settings: WebSettings;
   piper: PiperValidationStatus;

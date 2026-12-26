@@ -1,8 +1,9 @@
-import { BookOpen, Download, FileText, FolderOpen, Headphones, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, Download, FileText, FolderOpen, Headphones, Pencil, Send, Sparkles, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../../shared/api/client";
-import type { CalibreStatus, CatalogBookDto } from "../../shared/api/types";
+import type { CalibreStatus, CatalogBookDto, KindleDeliveryDto } from "../../shared/api/types";
 import { Button } from "../../shared/components/Button";
+import { KindleStatusBadge } from "./KindleStatusBadge";
 
 interface BookInspectorPanelProps {
   book: CatalogBookDto | null;
@@ -16,6 +17,11 @@ interface BookInspectorPanelProps {
   pdfReady: boolean;
   /** Null while the status is unknown. */
   calibre: CalibreStatus | null;
+  onSendToKindle: (book: CatalogBookDto) => void;
+  sendingToKindle: boolean;
+  /** Whether any previous delivery succeeded, which turns the action into a resend. */
+  sentToKindle: boolean;
+  latestDelivery: KindleDeliveryDto | undefined;
 }
 
 export function BookInspectorPanel({
@@ -29,6 +35,10 @@ export function BookInspectorPanel({
   exporting,
   pdfReady,
   calibre,
+  onSendToKindle,
+  sendingToKindle,
+  sentToKindle,
+  latestDelivery,
 }: BookInspectorPanelProps) {
   if (!book) {
     return (
@@ -189,6 +199,23 @@ export function BookInspectorPanel({
             </a>
           )}
           {calibre?.found === false && <p className="text-[11px] text-amber-300">{calibre.message}</p>}
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={sendingToKindle}
+            disabled={latestDelivery?.status === "queued" || latestDelivery?.status === "sending"}
+            icon={<Send className="w-3.5 h-3.5" />}
+            onClick={() => onSendToKindle(book)}
+            className="w-full"
+          >
+            {sentToKindle ? "Reenviar al Kindle" : "Enviar al Kindle"}
+          </Button>
+          {latestDelivery && (
+            <div className="space-y-1 text-[11px] text-[#93A0B8]">
+              <KindleStatusBadge status={latestDelivery.status} />
+              {latestDelivery.error && <p className="text-rose-300">{latestDelivery.error}</p>}
+            </div>
+          )}
         </div>
       )}
 
