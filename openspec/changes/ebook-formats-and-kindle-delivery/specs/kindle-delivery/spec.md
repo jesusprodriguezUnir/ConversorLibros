@@ -73,7 +73,7 @@ A whole library delivery MUST queue every book that has an EPUB and whose curren
 - **THEN** it is queued again
 
 ### Requirement: One book per message
-Each delivery MUST send one message with one book attached as EPUB, pausing between consecutive messages. The failure of one book MUST NOT stop the rest of the queue, except when the server rejects the credentials or the sending quota, in which case the queue MUST pause and keep the remaining books queued.
+Each delivery MUST send one message with one book attached as EPUB, pausing between consecutive messages. The failure of one book MUST NOT stop the rest of the queue, except when the server cannot be reached securely or rejects the credentials or the sending quota, in which case the queue MUST pause and keep the remaining books queued. If the connection is lost while a message is being transmitted, the queue MUST also pause, and that book MUST end as `failed` instead of being resent automatically, because it may have arrived.
 
 #### Scenario: One book fails
 - **GIVEN** three queued books and a server that rejects the second message
@@ -84,6 +84,11 @@ Each delivery MUST send one message with one book attached as EPUB, pausing betw
 - **GIVEN** a queue of books and a server that reports its sending quota is exhausted
 - **WHEN** the next book is attempted
 - **THEN** the queue pauses with a Spanish explanation and no book is lost from it
+
+#### Scenario: Connection lost halfway
+- **GIVEN** three queued books and a connection that drops while the second is being transmitted
+- **WHEN** the queue is processed
+- **THEN** the second ends as `failed` with its reason and the queue pauses with the third still queued
 
 ### Requirement: Size limit
 Before sending, the system MUST compare the encoded message size with the lower of 50 MB and the limit announced by the SMTP server. A larger book MUST end as `too_large` without being transmitted, with a Spanish message suggesting Amazon's Send to Kindle web page.

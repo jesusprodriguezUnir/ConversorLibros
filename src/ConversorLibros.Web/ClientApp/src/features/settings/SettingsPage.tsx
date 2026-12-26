@@ -7,6 +7,7 @@ import { Card } from "../../shared/components/Card";
 import { useToast } from "../../shared/components/Toast";
 import { HealthBadge } from "./HealthBadge";
 import { FolderBrowserModal } from "./FolderBrowserModal";
+import { KindleSettingsCard } from "./KindleSettingsCard";
 
 type BrowseTarget = "piper" | "output" | "calibre";
 
@@ -441,6 +442,8 @@ export function SettingsPage() {
           )}
         </div>
       </Card>
+
+      <KindleSettingsCard />
 
       <FolderBrowserModal
         open={browseTarget !== null}

@@ -30,6 +30,30 @@ export interface CalibreStatus {
   message: string;
 }
 
+interface KindleSettingsFields {
+  kindleAddress: string;
+  senderAddress: string;
+  smtpHost: string;
+  smtpPort: number;
+  security: "starttls" | "ssl";
+  userName: string;
+}
+
+export interface KindleSettingsRequest extends KindleSettingsFields {
+  /** Empty keeps the stored password. */
+  password: string;
+}
+
+export interface KindleSettingsResponse extends KindleSettingsFields {
+  hasPassword: boolean;
+  isConfigured: boolean;
+}
+
+export interface KindleTestResponse {
+  connected: boolean;
+  message: string;
+}
+
 export interface SettingsResponse {
   settings: WebSettings;
   piper: PiperValidationStatus;

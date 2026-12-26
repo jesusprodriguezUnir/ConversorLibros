@@ -133,7 +133,9 @@ public sealed class KindleDeliveryTests : IAsyncLifetime
     [Theory]
     [InlineData(KindleMailFailure.Quota)]
     [InlineData(KindleMailFailure.Credentials)]
-    public async Task AccountRejected_PausesAndLosesNoBook(KindleMailFailure failure)
+    [InlineData(KindleMailFailure.Connection)]
+    [InlineData(KindleMailFailure.Tls)]
+    public async Task ServerUnusable_PausesAndLosesNoBook(KindleMailFailure failure)
     {
         await AddBooksAsync(3);
         _sender.OnSend = title => title == "Book 2" ? throw new KindleMailException(failure, "motivo") : Task.CompletedTask;
@@ -154,6 +156,24 @@ public sealed class KindleDeliveryTests : IAsyncLifetime
         var done = await WaitForStateAsync("idle");
         Assert.All(done.Deliveries, d => Assert.Equal("sent", d.Status));
         Assert.Null(done.PauseReason);
+    }
+
+    [Fact]
+    public async Task ConnectionLostWhileSending_PausesWithoutResendingThatBook()
+    {
+        await AddBooksAsync(3);
+        _sender.OnSend = title => title == "Book 2"
+            ? throw new KindleMailException(KindleMailFailure.Interrupted, "motivo")
+            : Task.CompletedTask;
+
+        await EnqueueAsync(new { all = true });
+        var paused = await WaitForStateAsync("paused");
+
+        Assert.Equal("motivo", paused.PauseReason);
+        Assert.Equal(["sent", "failed", "queued"], Statuses(paused));
+
+        await PostAsync("/resume");
+        Assert.Equal(["sent", "failed", "sent"], Statuses(await WaitForStateAsync("idle")));
     }
 
     [Fact]

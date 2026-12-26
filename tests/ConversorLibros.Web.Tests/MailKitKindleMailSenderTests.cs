@@ -133,6 +133,14 @@ public sealed class MailKitKindleMailSenderTests : IDisposable
     }
 
     [Fact]
+    public async Task ConnectionLostAfterTheMessage_ReportsInterrupted()
+    {
+        await using var server = new FakeSmtpServer { DataReply = null };
+
+        Assert.Equal(KindleMailFailure.Interrupted, (await FailAsync(server)).Failure);
+    }
+
+    [Fact]
     public async Task Cancelled_ThrowsOperationCanceled()
     {
         await using var server = new FakeSmtpServer();
@@ -167,7 +175,8 @@ public sealed class MailKitKindleMailSenderTests : IDisposable
 
         public string AuthReply { get; init; } = "235 2.7.0 Accepted";
 
-        public string DataReply { get; init; } = "250 2.0.0 OK";
+        /// <summary>Null hangs up instead of replying.</summary>
+        public string? DataReply { get; init; } = "250 2.0.0 OK";
 
         public int SizeLimit { get; init; } = 100_000_000;
 
@@ -237,6 +246,11 @@ public sealed class MailKitKindleMailSenderTests : IDisposable
                         }
 
                         Data = data.ToString();
+                        if (DataReply is null)
+                        {
+                            return;
+                        }
+
                         await writer.WriteLineAsync(DataReply);
                         break;
                     case "QUIT":
