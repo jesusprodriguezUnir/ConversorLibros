@@ -1,11 +1,12 @@
 # ConversorLibros
 
-Aplicación personal de escritorio (web local en Windows, 100 % sin conexión) para gestionar tu biblioteca de EPUBs estilo Calibre, leerlos al instante y convertirlos en audiolibros en español (`es-ES`) con voz Piper y traducción local opcional mediante Ollama.
+Aplicación personal de escritorio (web local en Windows, sin conexión salvo el envío opcional al Kindle) para gestionar tu biblioteca de EPUBs estilo Calibre, leerlos al instante y convertirlos en audiolibros en español (`es-ES`) con voz Piper y traducción local opcional mediante Ollama.
 
 ## Qué incluye hoy
 
 - **Biblioteca estilo Calibre (`ConversorLibros.Web`)**: interfaz web local (ASP.NET Core + React/Vite) de 3 paneles con catálogo SQLite, escaneo recursivo de tu carpeta de EPUBs sin duplicar archivos, importación por arrastrar y soltar, búsqueda/filtros por autor, serie y etiquetas, y edición de metadatos y portada.
 - **Lector unificado**: lee cualquier EPUB importado al instante en modo solo texto y, una vez convertido a Opus, disfruta de lectura sincronizada (*read-along*) con resaltado frase a frase, paso automático de página, progreso guardado y marcadores.
+- **PDF y Kindle**: importa PDF convirtiéndolos a EPUB, exporta tus libros a PDF (ambos con Calibre, opcional) y envía libros a tu Kindle por correo, uno a uno o la biblioteca completa.
 - **Conversor a audiolibro (`ConversorLibros.Core` + Web + CLI)**: normalización de texto en español, síntesis local con Piper (`sherpa-onnx`), caché reanudable por fragmento, traducción local opcional con Ollama y exportación a **Opus** (carpeta por libro) o **M4B**.
 
 > **Nota:** La aplicación MAUI original (`src/ConversorLibros.App`) se mantiene en el repositorio como referencia legada y ya no tiene mantenimiento activo; el host principal es `ConversorLibros.Web`.

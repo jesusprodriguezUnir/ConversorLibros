@@ -74,7 +74,7 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 9. Verification
 
-- [ ] 9.1 Run the scoped tests of every slice, `npx tsc -b` and `dotnet build ConversorLibros.sln`
+- [x] 9.1 Run the scoped tests of every slice, `npx tsc -b` and `dotnet build ConversorLibros.sln`
 - [ ] 9.2 Import three real PDFs (novel, multi-column and scanned) and record the results
 - [ ] 9.3 With the user's account and approval, send one book to the real Paperwhite and confirm that it arrives with the right title and cover
-- [ ] 9.4 Update `README.md`, `docs/guia-de-uso.md` and `CLAUDE.md`
+- [x] 9.4 Update `README.md`, `docs/guia-de-uso.md` and `CLAUDE.md`
