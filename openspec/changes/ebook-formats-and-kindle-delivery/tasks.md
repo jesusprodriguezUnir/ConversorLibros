@@ -31,12 +31,12 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 3. Format jobs and PDF import
 
-- [ ] 3.1 Add `FormatJobManager` (FIFO, single worker, cancellation) with a fake converter in tests
-- [ ] 3.2 Add the PDF import job: staging, conversion, scanned check, chapter warning, and handover to `BookImportService`
-- [ ] 3.3 Test the failure paths: scanned, corrupt, timeout, cancelled and duplicate origin, all leaving `BooksRoot` untouched
-- [ ] 3.4 Accept `.pdf` in `POST /api/library/import`, reporting `queued` or `error` per file
-- [ ] 3.5 Add `/api/formats/jobs`, `/api/formats/events` and cancel endpoints
-- [ ] 3.6 Return 409 for book deletion and `OutputRoot` changes while format jobs are pending
+- [x] 3.1 Add `FormatJobManager` (FIFO, single worker, cancellation) with a fake converter in tests
+- [x] 3.2 Add the PDF import job: staging, conversion, scanned check, chapter warning, and handover to `BookImportService`
+- [x] 3.3 Test the failure paths: scanned, corrupt, timeout, cancelled and duplicate origin, all leaving `BooksRoot` untouched
+- [x] 3.4 Accept `.pdf` in `POST /api/library/import`, reporting `queued` or `error` per file
+- [x] 3.5 Add `/api/formats/jobs`, `/api/formats/events` and cancel endpoints
+- [x] 3.6 Return 409 for book deletion and `OutputRoot` changes while format jobs are pending
 
 ## 4. PDF export
 

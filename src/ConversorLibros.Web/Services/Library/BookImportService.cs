@@ -8,7 +8,8 @@ public sealed record ImportBookResultDto(
     string Status,
     string? BookId,
     string? Title,
-    string? Reason);
+    string? Reason,
+    string? JobId = null);
 
 /// <summary>
 /// Adds uploaded <c>.epub</c> files directly into the configured <c>BooksRoot</c> folder (without creating a
@@ -20,17 +21,10 @@ public sealed class BookImportService(ILibraryContext context, SqliteLibraryRepo
         IReadOnlyList<(string FileName, Stream Content)> files,
         CancellationToken ct = default)
     {
-        var booksRoot = context.BooksRoot;
-        if (string.IsNullOrWhiteSpace(booksRoot) || !Directory.Exists(booksRoot))
-        {
-            throw new InvalidOperationException("Configura primero una carpeta de libros válida antes de añadir archivos.");
-        }
-
-        var fullBooksRoot = Path.GetFullPath(booksRoot);
+        var fullBooksRoot = GetValidBooksRoot();
         var tempRoot = Path.Combine(Path.GetTempPath(), "ConversorLibros", "import-staging");
         Directory.CreateDirectory(tempRoot);
 
-        var epubSource = new EpubBookSource();
         var results = new List<ImportBookResultDto>(files.Count);
 
         foreach (var (rawFileName, content) in files)
@@ -42,37 +36,7 @@ public sealed class BookImportService(ILibraryContext context, SqliteLibraryRepo
             try
             {
                 var sha256 = await CopyAndHashAsync(content, tempFile, ct).ConfigureAwait(false);
-
-                var duplicate = await repository.FindBySha256Async(sha256, ct).ConfigureAwait(false);
-                if (duplicate is not null)
-                {
-                    results.Add(new ImportBookResultDto(displayName, "skipped", duplicate.Id, duplicate.Title, "duplicate"));
-                    continue;
-                }
-
-                // Validate EPUB before touching BooksRoot so corrupt uploads leave zero clutter.
-                var parsed = await epubSource.LoadAsync(tempFile, ct).ConfigureAwait(false);
-
-                var destPath = ChooseUniqueDestinationPath(fullBooksRoot, displayName);
-                File.Move(tempFile, destPath, overwrite: false);
-                tempFile = string.Empty;
-
-                var lastWriteUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(destPath), TimeSpan.Zero);
-                var bookId = Guid.NewGuid().ToString("N")[..12];
-                var cacheDir = context.GetBookCacheDir(bookId);
-                var coverPath = await TextOnlyReaderSidecarWriter.WriteCoverAsync(parsed, cacheDir, ct).ConfigureAwait(false);
-
-                var record = LibraryFolderScanner.BuildBookRecord(
-                    existing: null,
-                    id: bookId,
-                    book: parsed,
-                    epubPath: destPath,
-                    lastWriteUtc: lastWriteUtc,
-                    sha256: sha256,
-                    hasCover: coverPath is not null);
-
-                var saved = await repository.UpsertBookAsync(record, parsed.Metadata?.Subjects ?? [], ct).ConfigureAwait(false);
-                results.Add(new ImportBookResultDto(displayName, "imported", saved.Id, saved.Title, null));
+                results.Add(await ImportStagedAsync(tempFile, displayName, sha256, null, fullBooksRoot, ct).ConfigureAwait(false));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -80,7 +44,7 @@ public sealed class BookImportService(ILibraryContext context, SqliteLibraryRepo
             }
             finally
             {
-                if (!string.IsNullOrEmpty(tempFile) && File.Exists(tempFile))
+                if (File.Exists(tempFile))
                 {
                     try { File.Delete(tempFile); } catch { /* best-effort */ }
                 }
@@ -90,7 +54,69 @@ public sealed class BookImportService(ILibraryContext context, SqliteLibraryRepo
         return results;
     }
 
-    private static async Task<string> CopyAndHashAsync(Stream source, string destinationPath, CancellationToken ct)
+    /// <summary>Adds an EPUB converted from another format. <paramref name="epubPath"/> is moved unless it is a duplicate.</summary>
+    /// <param name="originSha256">SHA-256 of the original file, used to recognize it if it is imported again.</param>
+    public async Task<ImportBookResultDto> AddConvertedAsync(
+        string epubPath,
+        string originalFileName,
+        string originSha256,
+        CancellationToken ct = default)
+    {
+        var sha256 = await LibraryFolderScanner.ComputeSha256Async(epubPath, ct).ConfigureAwait(false);
+        return await ImportStagedAsync(epubPath, originalFileName, sha256, originSha256, GetValidBooksRoot(), ct).ConfigureAwait(false);
+    }
+
+    /// <exception cref="InvalidOperationException">No valid books folder is configured.</exception>
+    public string GetValidBooksRoot()
+    {
+        var booksRoot = context.BooksRoot;
+        if (string.IsNullOrWhiteSpace(booksRoot) || !Directory.Exists(booksRoot))
+        {
+            throw new InvalidOperationException("Configura primero una carpeta de libros válida antes de añadir archivos.");
+        }
+
+        return Path.GetFullPath(booksRoot);
+    }
+
+    private async Task<ImportBookResultDto> ImportStagedAsync(
+        string stagedPath,
+        string displayName,
+        string sha256,
+        string? originSha256,
+        string fullBooksRoot,
+        CancellationToken ct)
+    {
+        var duplicate = await repository.FindBySha256Async(sha256, ct).ConfigureAwait(false);
+        if (duplicate is not null)
+        {
+            return new ImportBookResultDto(displayName, "skipped", duplicate.Id, duplicate.Title, "duplicate");
+        }
+
+        // Validate EPUB before touching BooksRoot so corrupt uploads leave zero clutter.
+        var parsed = await new EpubBookSource().LoadAsync(stagedPath, ct).ConfigureAwait(false);
+
+        var destPath = ChooseUniqueDestinationPath(fullBooksRoot, displayName);
+        File.Move(stagedPath, destPath, overwrite: false);
+
+        var lastWriteUtc = new DateTimeOffset(File.GetLastWriteTimeUtc(destPath), TimeSpan.Zero);
+        var bookId = Guid.NewGuid().ToString("N")[..12];
+        var cacheDir = context.GetBookCacheDir(bookId);
+        var coverPath = await TextOnlyReaderSidecarWriter.WriteCoverAsync(parsed, cacheDir, ct).ConfigureAwait(false);
+
+        var record = LibraryFolderScanner.BuildBookRecord(
+            existing: null,
+            id: bookId,
+            book: parsed,
+            epubPath: destPath,
+            lastWriteUtc: lastWriteUtc,
+            sha256: sha256,
+            hasCover: coverPath is not null) with { OriginSha256 = originSha256 };
+
+        var saved = await repository.UpsertBookAsync(record, parsed.Metadata?.Subjects ?? [], ct).ConfigureAwait(false);
+        return new ImportBookResultDto(displayName, "imported", saved.Id, saved.Title, null);
+    }
+
+    internal static async Task<string> CopyAndHashAsync(Stream source, string destinationPath, CancellationToken ct)
     {
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         await using var dest = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);

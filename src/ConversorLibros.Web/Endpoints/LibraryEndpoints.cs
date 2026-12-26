@@ -4,6 +4,7 @@ using ConversorLibros.Core.Abstractions;
 using ConversorLibros.Core.Services;
 using ConversorLibros.Web.Models;
 using ConversorLibros.Web.Services;
+using ConversorLibros.Web.Services.Formats;
 using ConversorLibros.Web.Services.Library;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
@@ -90,11 +91,12 @@ public static class LibraryEndpoints
         group.MapPost("/import", async (
             HttpRequest httpRequest,
             BookImportService importService,
+            PdfImportService pdfImportService,
             CancellationToken ct) =>
         {
             if (!httpRequest.HasFormContentType)
             {
-                return Results.BadRequest(new ErrorResponse("Se esperaba multipart/form-data con archivos .epub."));
+                return Results.BadRequest(new ErrorResponse("Se esperaba multipart/form-data con archivos .epub o .pdf."));
             }
 
             var form = await httpRequest.ReadFormAsync(ct);
@@ -111,7 +113,20 @@ public static class LibraryEndpoints
                     streams.Add((file.FileName, file.OpenReadStream()));
                 }
 
-                var results = await importService.AddToFolderAsync(streams, ct);
+                importService.GetValidBooksRoot();
+                var results = new List<ImportBookResultDto>(streams.Count);
+                foreach (var file in streams)
+                {
+                    if (PdfImportService.IsPdf(file.FileName))
+                    {
+                        results.Add(await pdfImportService.QueueAsync(file.FileName, file.Content, ct));
+                    }
+                    else
+                    {
+                        results.AddRange(await importService.AddToFolderAsync([file], ct));
+                    }
+                }
+
                 return Results.Ok(new ImportBooksResponse(results));
             }
             catch (InvalidOperationException ex)
@@ -207,6 +222,7 @@ public static class LibraryEndpoints
         group.MapDelete("/{id}", async (
             string id,
             SqliteLibraryRepository repository,
+            FormatJobManager formatJobs,
             ILibraryContext context,
             CancellationToken ct) =>
         {
@@ -216,7 +232,7 @@ public static class LibraryEndpoints
                 return Results.NotFound(new ErrorResponse("Libro no encontrado."));
             }
 
-            if (await repository.HasActiveOrQueuedJobForBookAsync(id, ct))
+            if (formatJobs.HasPendingForBook(id) || await repository.HasActiveOrQueuedJobForBookAsync(id, ct))
             {
                 return Results.Conflict(new ErrorResponse("No se puede eliminar un libro mientras tiene una conversión activa o en cola."));
             }

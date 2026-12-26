@@ -56,7 +56,7 @@ The `h:` prefix is required: Calibre's documents are namespaced XHTML, and witho
 
 After conversion, load the EPUB with `EpubBookSource` and:
 - reject it as scanned when it has fewer than 200 non-whitespace characters in total;
-- add the "no chapters detected" warning when no title matches the chapter expression.
+- add the "no chapters detected" warning when no chapter has a title that matches the chapter expression and also appears in its text. `EpubBookSource` names untitled chapters `Capítulo N`, so the title alone would always look detected.
 
 The scanned check must exist because Calibre reports success for image-only PDFs.
 

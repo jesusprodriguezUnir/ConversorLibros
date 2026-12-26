@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ConversorLibros.Web.Endpoints;
 using ConversorLibros.Web.Services;
+using ConversorLibros.Web.Services.Formats;
 using ConversorLibros.Web.Services.Library;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,6 +35,9 @@ builder.Services.AddSingleton<TextOnlyReaderSidecarWriter>();
 builder.Services.AddSingleton<LegacyLibraryImporter>();
 builder.Services.AddSingleton<LibraryFolderScanner>();
 builder.Services.AddSingleton<BookImportService>();
+builder.Services.AddSingleton<IEbookConverterProvider, CalibreConverterProvider>();
+builder.Services.AddSingleton<FormatJobManager>();
+builder.Services.AddSingleton<PdfImportService>();
 builder.Services.AddSingleton<UploadedBookStore>();
 builder.Services.AddSingleton<LibraryBookResolver>();
 builder.Services.AddSingleton<ReaderStore>();
@@ -51,6 +55,7 @@ app.MapLibraryEndpoints();
 app.MapReaderEndpoints();
 app.MapBookEndpoints();
 app.MapConversionEndpoints();
+app.MapFormatEndpoints();
 
 app.MapFallback(async context =>
 {

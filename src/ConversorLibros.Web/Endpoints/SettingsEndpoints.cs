@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ConversorLibros.Web.Models;
 using ConversorLibros.Web.Services;
+using ConversorLibros.Web.Services.Formats;
 using ConversorLibros.Web.Services.Library;
 
 namespace ConversorLibros.Web.Endpoints;
@@ -19,6 +20,7 @@ public static class SettingsEndpoints
             SqliteLibraryRepository repository,
             ILibraryContext libraryContext,
             ConversionJobManager jobManager,
+            FormatJobManager formatJobs,
             CancellationToken ct) =>
         {
             var current = store.Get();
@@ -34,7 +36,7 @@ public static class SettingsEndpoints
             if (outputRootChanged)
             {
                 var runningInMemory = string.Equals(jobManager.GetSnapshot().Status, "running", StringComparison.OrdinalIgnoreCase);
-                if (runningInMemory || await repository.HasActiveOrQueuedJobsAsync(ct))
+                if (runningInMemory || formatJobs.HasPending() || await repository.HasActiveOrQueuedJobsAsync(ct))
                 {
                     return Results.Conflict(new ErrorResponse(
                         "No se puede cambiar la carpeta de biblioteca mientras hay conversiones en curso o en cola."));

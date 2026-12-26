@@ -209,6 +209,9 @@ public sealed class JsonSettingsStore
         return new FfmpegStatus(true, located, message);
     }
 
+    public const string CalibreNotFoundMessage =
+        "Calibre no encontrado. Instálalo con 'winget install calibre.calibre' o indica su carpeta.";
+
     /// <summary>The lookup inputs default to the real machine; tests pass their own to stay hermetic.</summary>
     public static CalibreStatus ResolveCalibre(
         string? overrideDir,
@@ -221,7 +224,7 @@ public sealed class JsonSettingsStore
             return new CalibreStatus(
                 false,
                 null,
-                "Calibre no encontrado. Instálalo con 'winget install calibre.calibre' o indica su carpeta.");
+                CalibreNotFoundMessage);
         }
 
         var overrideIgnored = !string.IsNullOrWhiteSpace(overrideDir)
