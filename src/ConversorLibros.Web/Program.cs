@@ -38,6 +38,7 @@ builder.Services.AddSingleton<BookImportService>();
 builder.Services.AddSingleton<IEbookConverterProvider, CalibreConverterProvider>();
 builder.Services.AddSingleton<FormatJobManager>();
 builder.Services.AddSingleton<PdfImportService>();
+builder.Services.AddSingleton<PdfExportService>();
 builder.Services.AddSingleton<UploadedBookStore>();
 builder.Services.AddSingleton<LibraryBookResolver>();
 builder.Services.AddSingleton<ReaderStore>();

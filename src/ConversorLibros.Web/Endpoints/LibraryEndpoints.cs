@@ -295,6 +295,42 @@ public static class LibraryEndpoints
                 contentType: "application/zip");
         });
 
+        group.MapPost("/{id}/formats/pdf", async (
+            string id,
+            SqliteLibraryRepository repository,
+            PdfExportService exports,
+            CancellationToken ct) =>
+        {
+            var book = await repository.GetByIdAsync(id, ct);
+            if (book is null || !exports.CanExport(book))
+            {
+                return Results.NotFound(new ErrorResponse("El libro no existe o no tiene EPUB."));
+            }
+
+            return exports.Queue(book) is { } job
+                ? Results.Accepted("/api/formats/jobs", job)
+                : Results.Json(
+                    new ErrorResponse(JsonSettingsStore.CalibreNotFoundMessage),
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
+        });
+
+        group.MapGet("/{id}/formats/pdf", async (
+            string id,
+            SqliteLibraryRepository repository,
+            PdfExportService exports,
+            HttpContext http,
+            CancellationToken ct) =>
+        {
+            var book = await repository.GetByIdAsync(id, ct);
+            if (book is null || await exports.FindAsync(book, ct) is not { } path)
+            {
+                return Results.NotFound(new ErrorResponse("No hay un PDF exportado de la versión actual del libro."));
+            }
+
+            SetAttachmentHeader(http, AudiobookFileNames.SanitizeComponent(book.Title) + ".pdf");
+            return Results.File(path, "application/pdf", enableRangeProcessing: true);
+        });
+
         group.MapPost("/{id}/open", async (
             string id,
             JsonSettingsStore settingsStore,
