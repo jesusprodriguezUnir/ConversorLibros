@@ -147,6 +147,7 @@ public sealed class LibraryFolderScanner(ILibraryContext context, SqliteLibraryR
             EpubPath = epubPath,
             EpubLastWriteUtc = lastWriteUtc,
             SourceSha256 = sha256,
+            OriginSha256 = existing?.OriginSha256,
             FolderPath = existing?.FolderPath,
             IsLegacy = false,
             HasEpub = true,
