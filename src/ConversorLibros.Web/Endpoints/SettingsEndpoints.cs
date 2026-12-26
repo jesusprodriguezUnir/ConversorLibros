@@ -2,6 +2,7 @@ using System.Text.Json;
 using ConversorLibros.Web.Models;
 using ConversorLibros.Web.Services;
 using ConversorLibros.Web.Services.Formats;
+using ConversorLibros.Web.Services.Kindle;
 using ConversorLibros.Web.Services.Library;
 
 namespace ConversorLibros.Web.Endpoints;
@@ -21,6 +22,7 @@ public static class SettingsEndpoints
             ILibraryContext libraryContext,
             ConversionJobManager jobManager,
             FormatJobManager formatJobs,
+            KindleDeliveryService deliveries,
             CancellationToken ct) =>
         {
             var current = store.Get();
@@ -40,6 +42,12 @@ public static class SettingsEndpoints
                 {
                     return Results.Conflict(new ErrorResponse(
                         "No se puede cambiar la carpeta de biblioteca mientras hay conversiones en curso o en cola."));
+                }
+
+                if (deliveries.HasPending())
+                {
+                    return Results.Conflict(new ErrorResponse(
+                        "No se puede cambiar la carpeta de biblioteca mientras hay envíos al Kindle pendientes. Espera a que terminen o cancélalos."));
                 }
             }
 

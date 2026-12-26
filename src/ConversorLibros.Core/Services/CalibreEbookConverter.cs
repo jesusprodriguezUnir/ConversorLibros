@@ -55,7 +55,8 @@ public sealed class CalibreEbookConverter(string ebookConvertPath, TimeSpan? tim
 
         try
         {
-            await RunAsync(BuildArguments(direction, inputPath, partialPath), cancellationToken).ConfigureAwait(false);
+            await RunToolAsync(ebookConvertPath, BuildArguments(direction, inputPath, partialPath), _timeout, cancellationToken)
+                .ConfigureAwait(false);
 
             if (!File.Exists(partialPath) || new FileInfo(partialPath).Length == 0)
             {
@@ -72,9 +73,14 @@ public sealed class CalibreEbookConverter(string ebookConvertPath, TimeSpan? tim
         }
     }
 
-    private async Task RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    /// <summary>Runs a Calibre command line tool until it exits, killing its process tree on timeout or cancellation.</summary>
+    internal static async Task RunToolAsync(
+        string toolPath,
+        IReadOnlyList<string> arguments,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
     {
-        var psi = new ProcessStartInfo(ebookConvertPath)
+        var psi = new ProcessStartInfo(toolPath)
         {
             RedirectStandardError = true,
             RedirectStandardOutput = true,
@@ -90,20 +96,20 @@ public sealed class CalibreEbookConverter(string ebookConvertPath, TimeSpan? tim
         Process process;
         try
         {
-            process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start ebook-convert.");
+            process = Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start '{toolPath}'.");
         }
         catch (Win32Exception ex)
         {
             throw new EbookConversionException(
                 EbookConversionFailure.ToolUnavailable,
-                $"No se pudo ejecutar Calibre en '{ebookConvertPath}'.",
+                $"No se pudo ejecutar Calibre en '{toolPath}'.",
                 inner: ex);
         }
 
         using (process)
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            limit.CancelAfter(_timeout);
+            limit.CancelAfter(timeout);
 
             // Drain both pipes while the tool runs; reading only after exit deadlocks once a buffer fills.
             var stderrTask = process.StandardError.ReadToEndAsync(limit.Token);
@@ -125,7 +131,7 @@ public sealed class CalibreEbookConverter(string ebookConvertPath, TimeSpan? tim
                 cancellationToken.ThrowIfCancellationRequested();
                 throw new EbookConversionException(
                     EbookConversionFailure.TimedOut,
-                    $"La conversión superó el límite de {_timeout.TotalMinutes:0.#} minutos y se ha detenido.");
+                    $"La conversión superó el límite de {timeout.TotalMinutes:0.#} minutos y se ha detenido.");
             }
 
             if (process.ExitCode != 0)

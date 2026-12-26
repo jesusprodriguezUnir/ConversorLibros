@@ -5,6 +5,7 @@ using ConversorLibros.Core.Services;
 using ConversorLibros.Web.Models;
 using ConversorLibros.Web.Services;
 using ConversorLibros.Web.Services.Formats;
+using ConversorLibros.Web.Services.Kindle;
 using ConversorLibros.Web.Services.Library;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
@@ -223,6 +224,7 @@ public static class LibraryEndpoints
             string id,
             SqliteLibraryRepository repository,
             FormatJobManager formatJobs,
+            KindleDeliveryService deliveries,
             ILibraryContext context,
             CancellationToken ct) =>
         {
@@ -235,6 +237,11 @@ public static class LibraryEndpoints
             if (formatJobs.HasPendingForBook(id) || await repository.HasActiveOrQueuedJobForBookAsync(id, ct))
             {
                 return Results.Conflict(new ErrorResponse("No se puede eliminar un libro mientras tiene una conversión activa o en cola."));
+            }
+
+            if (deliveries.HasPending(id))
+            {
+                return Results.Conflict(new ErrorResponse("No se puede eliminar un libro con un envío al Kindle pendiente."));
             }
 
             await repository.DeleteBookAsync(id, ct);

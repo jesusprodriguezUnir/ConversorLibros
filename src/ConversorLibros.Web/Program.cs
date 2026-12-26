@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ConversorLibros.Core.Services;
 using ConversorLibros.Web.Endpoints;
 using ConversorLibros.Web.Services;
 using ConversorLibros.Web.Services.Formats;
@@ -43,6 +44,11 @@ builder.Services.AddSingleton<PdfExportService>();
 builder.Services.AddSingleton<KindleCredentialStore>();
 builder.Services.AddSingleton<KindleSettingsStore>();
 builder.Services.AddSingleton<IKindleMailSender, MailKitKindleMailSender>();
+builder.Services.AddSingleton<KindleDeliveryRepository>();
+builder.Services.AddSingleton(sp => new KindleCopyPreparer(
+    () => CalibreLocator.Locate(sp.GetRequiredService<JsonSettingsStore>().Get().CalibreOverride)?.EbookMetaPath,
+    sp.GetRequiredService<ILogger<KindleCopyPreparer>>()));
+builder.Services.AddSingleton<KindleDeliveryService>();
 builder.Services.AddSingleton<UploadedBookStore>();
 builder.Services.AddSingleton<LibraryBookResolver>();
 builder.Services.AddSingleton<ReaderStore>();

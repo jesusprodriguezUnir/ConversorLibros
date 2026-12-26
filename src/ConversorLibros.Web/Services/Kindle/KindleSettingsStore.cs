@@ -9,6 +9,7 @@ public sealed class KindleSettingsStore(KindleCredentialStore credentials, strin
 {
     public const string StartTls = "starttls";
     public const string Ssl = "ssl";
+    public const string NotConfiguredMessage = "El envío al Kindle no está configurado. Complétalo en Ajustes.";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly KindleSettings Defaults = new("", "", "", 587, StartTls, "");
@@ -75,9 +76,7 @@ public sealed class KindleSettingsStore(KindleCredentialStore credentials, strin
             var settings = Load();
             if (!credentials.HasPassword || Validate(settings) is not null)
             {
-                throw new KindleMailException(
-                    KindleMailFailure.NotConfigured,
-                    "El envío al Kindle no está configurado. Complétalo en Ajustes.");
+                throw new KindleMailException(KindleMailFailure.NotConfigured, NotConfiguredMessage);
             }
 
             return new KindleAccount(settings, credentials.Read());
