@@ -156,6 +156,39 @@ public sealed class SqliteLibraryRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task FindByOriginSha256_FindsBookAndSurvivesMetadataEdit()
+    {
+        await _repository.UpsertBookAsync(new BookRecord
+        {
+            Id = "book-pdf",
+            Title = "Dune",
+            SortTitle = "Dune",
+            SourceSha256 = "epub-sha",
+            OriginSha256 = "pdf-sha",
+        }, []);
+
+        await _repository.UpdateMetadataAsync("book-pdf", new UpdateBookMetadataRequest(
+            Title: "Dune, edición revisada",
+            Author: null,
+            Series: null,
+            SeriesIndex: null,
+            Publisher: null,
+            PublishedDate: null,
+            Isbn: null,
+            Description: null,
+            Language: null,
+            Tags: null));
+
+        var byOrigin = await _repository.FindByOriginSha256Async("pdf-sha");
+        Assert.NotNull(byOrigin);
+        Assert.Equal("book-pdf", byOrigin.Id);
+        Assert.Equal("Dune, edición revisada", byOrigin.Title);
+        Assert.Equal("pdf-sha", byOrigin.OriginSha256);
+        Assert.Null(await _repository.FindByOriginSha256Async("epub-sha"));
+        Assert.Null(await _repository.FindBySha256Async("pdf-sha"));
+    }
+
+    [Fact]
     public async Task UpdateMetadata_ReplacesTagsAndUpdatesFields()
     {
         await _repository.UpsertBookAsync(new BookRecord

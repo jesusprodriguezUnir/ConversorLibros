@@ -88,6 +88,28 @@ public sealed class LibraryFolderScannerAndImportTests : IDisposable
     }
 
     [Fact]
+    public async Task ScanAsync_ChangedEpub_KeepsPdfOrigin()
+    {
+        var epub = Path.Combine(_booksRoot, "Convertido.epub");
+        CreateMinimalEpub(epub, "Convertido", "Autor", "Texto original.");
+        var scanner = new LibraryFolderScanner(_context, _repository);
+        await scanner.ScanAsync();
+        var book = Assert.Single(await _repository.ListAllAsync());
+        await _repository.UpsertBookAsync(book with { OriginSha256 = "pdf-sha" }, book.Tags);
+
+        File.Delete(epub);
+        CreateMinimalEpub(epub, "Convertido", "Autor", "Texto corregido.");
+        File.SetLastWriteTimeUtc(epub, DateTime.UtcNow.AddMinutes(5));
+        var rescan = await scanner.ScanAsync();
+
+        Assert.Equal(1, rescan.Updated);
+        var updated = await _repository.GetByIdAsync(book.Id);
+        Assert.NotNull(updated);
+        Assert.NotEqual(book.SourceSha256, updated.SourceSha256);
+        Assert.Equal("pdf-sha", updated.OriginSha256);
+    }
+
+    [Fact]
     public async Task ScanAsync_RemovesDeletedEpubWithNoAudio()
     {
         var epub1 = Path.Combine(_booksRoot, "Borrar.epub");

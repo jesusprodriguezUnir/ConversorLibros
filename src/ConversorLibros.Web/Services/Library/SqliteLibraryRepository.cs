@@ -26,13 +26,13 @@ public sealed class SqliteLibraryRepository(ILibraryContext context)
                 INSERT INTO books (
                     id, title, sort_title, author, series, series_index, publisher, published_date,
                     isbn, description, language, epub_path, epub_last_write_utc, source_sha256,
-                    folder_path, is_legacy, has_epub, has_cover, audio_status, audio_format,
+                    origin_sha256, folder_path, is_legacy, has_epub, has_cover, audio_status, audio_format,
                     audio_duration_ms, chapter_count, voice_used, reading_chapter, reading_percent,
                     last_read_at, created_at, updated_at
                 ) VALUES (
                     @id, @title, @sort_title, @author, @series, @series_index, @publisher, @published_date,
                     @isbn, @description, @language, @epub_path, @epub_last_write_utc, @source_sha256,
-                    @folder_path, @is_legacy, @has_epub, @has_cover, @audio_status, @audio_format,
+                    @origin_sha256, @folder_path, @is_legacy, @has_epub, @has_cover, @audio_status, @audio_format,
                     @audio_duration_ms, @chapter_count, @voice_used, @reading_chapter, @reading_percent,
                     @last_read_at, @created_at, @updated_at
                 )
@@ -50,6 +50,7 @@ public sealed class SqliteLibraryRepository(ILibraryContext context)
                     epub_path = excluded.epub_path,
                     epub_last_write_utc = excluded.epub_last_write_utc,
                     source_sha256 = excluded.source_sha256,
+                    origin_sha256 = excluded.origin_sha256,
                     folder_path = excluded.folder_path,
                     is_legacy = excluded.is_legacy,
                     has_epub = excluded.has_epub,
@@ -78,6 +79,7 @@ public sealed class SqliteLibraryRepository(ILibraryContext context)
             cmd.Parameters.AddWithValue("@epub_path", DbVal(book.EpubPath));
             cmd.Parameters.AddWithValue("@epub_last_write_utc", DbVal(FormatDate(book.EpubLastWriteUtc)));
             cmd.Parameters.AddWithValue("@source_sha256", DbVal(book.SourceSha256));
+            cmd.Parameters.AddWithValue("@origin_sha256", DbVal(book.OriginSha256));
             cmd.Parameters.AddWithValue("@folder_path", DbVal(book.FolderPath));
             cmd.Parameters.AddWithValue("@is_legacy", book.IsLegacy ? 1 : 0);
             cmd.Parameters.AddWithValue("@has_epub", book.HasEpub ? 1 : 0);
@@ -125,7 +127,13 @@ public sealed class SqliteLibraryRepository(ILibraryContext context)
         return record with { Tags = tags.GetValueOrDefault(record.Id, []) };
     }
 
-    public async Task<BookRecord?> FindBySha256Async(string sha256, CancellationToken ct = default)
+    public Task<BookRecord?> FindBySha256Async(string sha256, CancellationToken ct = default) =>
+        FindByHashAsync("SELECT * FROM books WHERE source_sha256 = @sha LIMIT 1;", sha256, ct);
+
+    public Task<BookRecord?> FindByOriginSha256Async(string sha256, CancellationToken ct = default) =>
+        FindByHashAsync("SELECT * FROM books WHERE origin_sha256 = @sha LIMIT 1;", sha256, ct);
+
+    private async Task<BookRecord?> FindByHashAsync(string sql, string sha256, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(sha256))
         {
@@ -134,7 +142,7 @@ public sealed class SqliteLibraryRepository(ILibraryContext context)
 
         await using var conn = context.OpenConnection();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT * FROM books WHERE source_sha256 = @sha LIMIT 1;";
+        cmd.CommandText = sql;
         cmd.Parameters.AddWithValue("@sha", sha256);
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -591,6 +599,7 @@ public sealed class SqliteLibraryRepository(ILibraryContext context)
         EpubPath = GetNullableString(r, "epub_path"),
         EpubLastWriteUtc = ParseNullableDate(GetNullableString(r, "epub_last_write_utc")),
         SourceSha256 = GetNullableString(r, "source_sha256"),
+        OriginSha256 = GetNullableString(r, "origin_sha256"),
         FolderPath = GetNullableString(r, "folder_path"),
         IsLegacy = r.GetInt32(r.GetOrdinal("is_legacy")) != 0,
         HasEpub = r.GetInt32(r.GetOrdinal("has_epub")) != 0,

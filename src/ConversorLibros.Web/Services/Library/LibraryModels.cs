@@ -16,6 +16,9 @@ public sealed record BookRecord
     public string? EpubPath { get; init; }
     public DateTimeOffset? EpubLastWriteUtc { get; init; }
     public string? SourceSha256 { get; init; }
+
+    /// <summary>SHA-256 of the PDF this book was converted from; null for books that started as EPUB.</summary>
+    public string? OriginSha256 { get; init; }
     public string? FolderPath { get; init; }
     public bool IsLegacy { get; init; }
     public bool HasEpub { get; init; }
