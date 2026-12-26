@@ -59,11 +59,11 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 7. Kindle queue
 
-- [ ] 7.1 Add the delivery repository: enqueue, already sent lookup by hash and recipient, state changes and startup recovery
-- [ ] 7.2 Add the prepared copy step with `ebook-meta`, falling back to the original EPUB
-- [ ] 7.3 Add `KindleDeliveryService`: sequential sending, pause between messages, isolated failures, pause on credential or quota errors
-- [ ] 7.4 Test partially sent libraries, resend, too large, cancel, restart and quota with a fake sender
-- [ ] 7.5 Add the `/api/kindle/deliveries` endpoints, and extend the 409 checks to pending deliveries
+- [x] 7.1 Add the delivery repository: enqueue, already sent lookup by hash and recipient, state changes and startup recovery
+- [x] 7.2 Add the prepared copy step with `ebook-meta`, falling back to the original EPUB
+- [x] 7.3 Add `KindleDeliveryService`: sequential sending, pause between messages, isolated failures, pause on credential or quota errors
+- [x] 7.4 Test partially sent libraries, resend, too large, cancel, restart and quota with a fake sender
+- [x] 7.5 Add the `/api/kindle/deliveries` endpoints, and extend the 409 checks to pending deliveries
 
 ## 8. Kindle UI
 
