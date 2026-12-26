@@ -24,10 +24,10 @@ One PR per slice, 400-line budget. Slices 3, 7 and 8 are at the limit: ask befor
 
 ## 2. Calibre engine and settings
 
-- [ ] 2.1 Add `CalibreLocator` in Core with hermetic tests for override, `PATH`, `Program Files` and not found
-- [ ] 2.2 Add `IEbookConverter` and `CalibreEbookConverter`: argument list, exit code, timeout, process tree kill, `.partial` output
-- [ ] 2.3 Test argument building for both directions, including paths with spaces and non-ASCII characters
-- [ ] 2.4 Add the Calibre override to `WebSettings`, and the effective path and status to `SettingsResponse`
+- [x] 2.1 Add `CalibreLocator` in Core with hermetic tests for override, `PATH`, `Program Files` and not found
+- [x] 2.2 Add `IEbookConverter` and `CalibreEbookConverter`: argument list, exit code, timeout, process tree kill, `.partial` output
+- [x] 2.3 Test argument building for both directions, including paths with spaces and non-ASCII characters
+- [x] 2.4 Add the Calibre override to `WebSettings`, and the effective path and status to `SettingsResponse`
 
 ## 3. Format jobs and PDF import
 

@@ -67,7 +67,8 @@ public sealed class JsonSettingsStore
                     DefaultFormat: NormalizeFormat(parsed.DefaultFormat),
                     BooksRoot: (parsed.BooksRoot ?? string.Empty).Trim(),
                     DeleteChapterWavsAfterExport: parsed.DeleteChapterWavsAfterExport,
-                    DeleteChunkCacheAfterExport: parsed.DeleteChunkCacheAfterExport);
+                    DeleteChunkCacheAfterExport: parsed.DeleteChunkCacheAfterExport,
+                    CalibreOverride: (parsed.CalibreOverride ?? string.Empty).Trim());
             }
             catch (Exception ex) when (ex is JsonException or IOException)
             {
@@ -88,7 +89,8 @@ public sealed class JsonSettingsStore
             DefaultFormat: NormalizeFormat(input.DefaultFormat),
             BooksRoot: (input.BooksRoot ?? string.Empty).Trim(),
             DeleteChapterWavsAfterExport: input.DeleteChapterWavsAfterExport,
-            DeleteChunkCacheAfterExport: input.DeleteChunkCacheAfterExport);
+            DeleteChunkCacheAfterExport: input.DeleteChunkCacheAfterExport,
+            CalibreOverride: (input.CalibreOverride ?? string.Empty).Trim());
 
         lock (_gate)
         {
@@ -125,7 +127,8 @@ public sealed class JsonSettingsStore
             piper.Status,
             ResolveFfmpeg(settings.FfmpegOverride),
             piper.EffectiveDir,
-            piper.IsAutoDetected);
+            piper.IsAutoDetected,
+            ResolveCalibre(settings.CalibreOverride));
     }
 
     /// <summary>Keeps the default speed in the range the conversion job accepts; missing or invalid values become 1.0.</summary>
@@ -204,6 +207,30 @@ public sealed class JsonSettingsStore
             : $"Usando: {located}";
 
         return new FfmpegStatus(true, located, message);
+    }
+
+    /// <summary>The lookup inputs default to the real machine; tests pass their own to stay hermetic.</summary>
+    public static CalibreStatus ResolveCalibre(
+        string? overrideDir,
+        string? pathVariable = null,
+        IReadOnlyList<string>? programFilesDirs = null)
+    {
+        var tools = CalibreLocator.Locate(overrideDir, pathVariable, programFilesDirs);
+        if (tools is null)
+        {
+            return new CalibreStatus(
+                false,
+                null,
+                "Calibre no encontrado. Instálalo con 'winget install calibre.calibre' o indica su carpeta.");
+        }
+
+        var overrideIgnored = !string.IsNullOrWhiteSpace(overrideDir)
+            && !string.Equals(tools.Directory, overrideDir, StringComparison.OrdinalIgnoreCase);
+        var message = overrideIgnored
+            ? $"La carpeta manual no contiene Calibre; usando: {tools.Directory}"
+            : $"Usando: {tools.Directory}";
+
+        return new CalibreStatus(true, tools.Directory, message);
     }
 
     private static bool HasOnnx(string dir) =>
