@@ -10,7 +10,7 @@ Cómo instalar los requisitos, abrir la interfaz web local de **ConversorLibros*
 |---|---|---|
 | Windows 10/11 x64 | El runtime nativo de `sherpa-onnx` es Windows x64 | — |
 | .NET 10 SDK | Compilar y ejecutar el backend y la CLI | `dotnet --version` → `10.x` |
-| Node.js 20+ y npm | Compilar o ejecutar el frontend React/Vite | `node --version` |
+| Node.js 24 (24.15 o posterior) y npm | Compilar o ejecutar el frontend React/Vite | `node --version` |
 | Modelo de voz Piper | Generar voz en español (`es-ES`) sin conexión | Carpeta `models\vits-piper-es_ES-davefx-medium\` con `.onnx`, `tokens.txt` y `espeak-ng-data\` |
 | ffmpeg | Comprimir el audio a Opus o M4B | `ffmpeg -version` |
 | Calibre | *Opcional:* importar y exportar PDF, y corregir el título y el autor de los libros que envías al Kindle | **Ajustes** → *Conversión de formatos (Calibre)* |
