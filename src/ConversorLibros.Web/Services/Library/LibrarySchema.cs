@@ -9,6 +9,14 @@ public static class LibrarySchema
 
     public static int CurrentVersion => Steps.Length;
 
+    public static int GetVersion(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "PRAGMA user_version;";
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
     public static void EnsureCreated(SqliteConnection connection)
     {
         using var pragma = connection.CreateCommand();
@@ -17,10 +25,7 @@ public static class LibrarySchema
 
         // The version is read inside the write transaction so concurrent openings cannot repeat a step.
         using var tx = connection.BeginTransaction();
-        using var versionCmd = connection.CreateCommand();
-        versionCmd.Transaction = tx;
-        versionCmd.CommandText = "PRAGMA user_version;";
-        var version = Convert.ToInt32(versionCmd.ExecuteScalar());
+        var version = GetVersion(connection, tx);
 
         if (version >= CurrentVersion)
         {

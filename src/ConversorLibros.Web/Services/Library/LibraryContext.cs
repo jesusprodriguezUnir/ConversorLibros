@@ -3,11 +3,16 @@ using Microsoft.Data.Sqlite;
 
 namespace ConversorLibros.Web.Services.Library;
 
-public sealed class LibraryContext(JsonSettingsStore settingsStore) : ILibraryContext
+public sealed class LibraryContext(
+    JsonSettingsStore settingsStore,
+    ILogger<LibraryContext>? logger = null,
+    TimeProvider? timeProvider = null) : ILibraryContext
 {
     public const string CacheFolderName = ".library-cache";
     private readonly object _initGate = new();
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private string? _initializedDbPath;
+    private DateOnly _lastBackupDay;
 
     public string OutputRoot => settingsStore.Get().OutputRoot;
 
@@ -22,7 +27,9 @@ public sealed class LibraryContext(JsonSettingsStore settingsStore) : ILibraryCo
         var dbPath = DatabasePath;
         lock (_initGate)
         {
-            if (string.Equals(_initializedDbPath, dbPath, StringComparison.OrdinalIgnoreCase) && File.Exists(dbPath))
+            var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+            var initialized = string.Equals(_initializedDbPath, dbPath, StringComparison.OrdinalIgnoreCase) && File.Exists(dbPath);
+            if (initialized && _lastBackupDay == today)
             {
                 return;
             }
@@ -35,8 +42,39 @@ public sealed class LibraryContext(JsonSettingsStore settingsStore) : ILibraryCo
 
             using var conn = CreateRawConnection(dbPath);
             conn.Open();
-            LibrarySchema.EnsureCreated(conn);
-            _initializedDbPath = dbPath;
+            var isNew = false;
+            if (!initialized)
+            {
+                var version = LibrarySchema.GetVersion(conn);
+                isNew = version == 0;
+                if (!isNew && version < LibrarySchema.CurrentVersion)
+                {
+                    // A failure here stops the upgrade on purpose: it must not run without a copy.
+                    LibraryBackup.CreateBeforeUpgrade(conn, dbPath, version, today);
+                }
+
+                LibrarySchema.EnsureCreated(conn);
+                _initializedDbPath = dbPath;
+            }
+
+            // Set before copying, so a failing backup is not retried on every connection.
+            _lastBackupDay = today;
+            if (!isNew)
+            {
+                TryCreateDailyBackup(conn, dbPath, today);
+            }
+        }
+    }
+
+    private void TryCreateDailyBackup(SqliteConnection conn, string dbPath, DateOnly today)
+    {
+        try
+        {
+            LibraryBackup.CreateDaily(conn, dbPath, today);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            logger?.LogWarning(ex, "The daily library backup failed.");
         }
     }
 
