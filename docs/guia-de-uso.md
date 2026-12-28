@@ -116,6 +116,19 @@ La pantalla principal de **Biblioteca** usa un diseño de 3 paneles:
 - **Añadir PDF**: también puedes importar `.pdf` si tienes Calibre (ver el apartado 7).
 - **Audiolibros previos**: los audiolibros ya existentes en `OutputRoot` se importan automáticamente al catálogo como libros legados sin mover ni borrar archivos.
 
+### Copias de seguridad del catálogo
+
+La aplicación copia `library.db` una vez al día, la primera vez que la usas, en `.library-backups\` dentro de la carpeta de salida. Conserva las 14 últimas copias diarias. También guarda una copia `library-vN-<fecha>.db` antes de actualizar el formato de la base de datos; esas no se borran.
+
+Las copias incluyen los metadatos, las etiquetas y el historial de envíos al Kindle. No incluyen los libros, los audios ni los marcadores. Están en el mismo disco, así que copia también la carpeta a otro sitio si quieres protegerte de una avería.
+
+Para restaurar una copia:
+
+1. Cierra la aplicación.
+2. En la carpeta de salida, mueve a otro sitio `library.db` y, si existen, `library.db-wal` y `library.db-shm`.
+3. Copia el archivo elegido de `.library-backups\` a la carpeta de salida con el nombre `library.db`.
+4. Abre la aplicación.
+
 ---
 
 ## 5. Lector unificado (solo texto y *read-along*)
